@@ -1,0 +1,26 @@
+# Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS metadata
+.DS_Store
+.DS_Store?
+._*
+
+# Local datasets and variables
+#data/
+#*.pkl
+#*.pt
+
+# LaTeX build outputs
+*.aux
+*.log
+*.out
+*.toc
+*.dvi
+*.synctex
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+#*.pdf

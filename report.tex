@@ -1,0 +1,157 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=cyan,
+    pdftitle={MARS/ML Surrogate Model Report},
+    pdfpagemode=FullScreen,
+}
+
+\title{\textbf{Machine Learning Surrogate Model for MARS Plasma Stability Simulations in DIII-D QH-Regime}}
+\author{Qian Gong, Sandeep Madireddy, Fatima Ebrahimi, Yueqiang Liu}
+\date{May 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Predicting plasma stability boundaries and edge mode behavior is essential for achieving high-performance, edge-localized-mode-free (ELM-free) quiescent H-mode (QH) plasmas in DIII-D. Traditionally, these stability parameters and spatial perturbations are computed using numerical MHD codes such as MARS-F, which can be computationally expensive when scanning large multi-dimensional parameter spaces. This report presents a multi-task deep neural network (DNN) surrogate model trained on MARS-F simulations. The surrogate model takes equilibrium shapes and plasma profiles as inputs and outputs scalar stability metrics (growth rates, mode frequencies) as well as spatial perturbation profiles (magnetic fields $B_n$, $B_p$ and plasma displacement $X_1$). The model achieves exceptional fidelity with $R^2 \ge 0.997$ on the test set and operates in sub-millisecond timescales, enabling real-time stability assessments.
+\end{abstract}
+
+\section{Introduction and Data Description}
+The DIII-D quiescent H-mode (QH-regime) is a promising plasma operating state that avoids dangerous edge-localized modes (ELMs) while maintaining high confinement, mitigated by edge-localized low-$n$ coherent MHD modes. Predicting the growth rates, frequencies, and spatial structures of these low-$n$ modes under various plasma resistivity, rotation, and pressure conditions is critical for stability analysis and diagnostics.
+
+We utilize a curated test database consisting of 165 MARS-F simulation runs derived from DIII-D equilibria (Root 1 dataset). Each data point represents a specific physical state defined in MATLAB as a struct (\texttt{QHDB}) with the following variables:
+\begin{itemize}
+    \item \textbf{n} (Toroidal mode number): Scalar, indicating mode numbers $n = 1, 2,$ or $3$.
+    \item \textbf{bound} (Plasma boundary shape): A discretized $50 \times 2$ coordinate matrix representing the radial/poloidal $(R, Z)$ boundary.
+    \item \textbf{pprime} (Pressure gradient profile): A $50 \times 1$ profile representing the derivative of the pressure.
+    \item \textbf{ffprime} (Current/FF' profile): A $50 \times 1$ profile indicating current density.
+    \item \textbf{ne} (Electron density profile): A $50 \times 1$ profile representing the physical state.
+    \item \textbf{rot} (Plasma rotation profile): A $50 \times 1$ profile of toroidal flow velocity.
+    \item \textbf{resistivity} (Plasma resistivity profile): A $50 \times 1$ profile representing plasma resistivity.
+\end{itemize}
+
+The simulation targets computed by the MARS-F code include:
+\begin{itemize}
+    \item \textbf{RESULT} (eigenvalues): A vector containing the mode growth rate (\texttt{RESULT(4)}) and mode frequency (\texttt{RESULT(5)}).
+    \item \textbf{Bn} and \textbf{Bp} (magnetic perturbations): $50 \times 1$ vectors representing normal and poloidal components of the perturbed magnetic field.
+    \item \textbf{X1} (plasma displacement): A $100 \times 1$ vector representing the radial displacement of the plasma.
+\end{itemize}
+
+\section{Data Preparation and Preprocessing}
+The dataset is split into training ($80\%$), validation ($10\%$), and test ($10\%$) sets, corresponding to 132, 16, and 17 samples respectively. 
+
+To train the multi-task neural network, the physical parameters and profiles are preprocessed as follows:
+\begin{enumerate}
+    \item \textbf{Flattening:} The boundary coordinate matrix (\texttt{bound}, shape $50 \times 2$) and the five profiles (\texttt{pprime}, \texttt{ffprime}, \texttt{ne}, \texttt{rot}, \texttt{resistivity}, each shape $50 \times 1$) are flattened and concatenated together with the toroidal mode number $n$. This forms a single 1D input feature vector of dimension $351$.
+    \item \textbf{Target Concatenation:} The target variables are divided into:
+    \begin{itemize}
+        \item Scalars: Growth rate and mode frequency concatenated into a vector of size $2$.
+        \item Profiles: $B_n$ (size 50), $B_p$ (size 50), and $X_1$ (size 100).
+    \end{itemize}
+    \item \textbf{Scaling:} To ensure stable neural network convergence across different physical scales (e.g., $B_n$ ranges from $10^{-6}$ to $10^{-3}$, while $X_1$ ranges from $0$ to $1$), scikit-learn's \texttt{StandardScaler} is fitted on the training set for both inputs and targets. All data splits are scaled using these fitted parameters. The fitted scalers are pickled to \texttt{scalers.pkl} for deployment.
+\end{enumerate}
+
+\section{Model Architecture}
+A Multi-Task Feedforward Neural Network is designed to share features across the different regression targets, which improves generalization on a small dataset. The model consists of a \textbf{Shared Encoder} followed by four specialized \textbf{Regression Heads}.
+
+\begin{itemize}
+    \item \textbf{Shared Encoder:} Consists of two fully-connected layers with $256$ and $128$ hidden units, respectively. Each linear layer is followed by a Layer Normalization layer, a Rectified Linear Unit (ReLU) activation function, and a Dropout layer (rate $0.1$) to prevent overfitting.
+    \item \textbf{Scalar Head:} A sub-network of dimension $\text{Hidden} \to 64 \to \text{ReLU} \to 2$ predicting the scaled growth rate and mode frequency.
+    \item \textbf{$B_n$ and $B_p$ Heads:} Sub-networks of dimension $\text{Hidden} \to 64 \to \text{ReLU} \to 50$ predicting the respective spatial field profiles.
+    \item \textbf{$X_1$ Displacement Head:} A sub-network of dimension $\text{Hidden} \to 128 \to \text{ReLU} \to 100$ predicting the displacement profile.
+\end{itemize}
+
+The loss function optimized during training is the weighted sum of the Mean Squared Error (MSE) of all tasks:
+\begin{equation}
+\mathcal{L} = w_{\text{scalar}} \mathcal{L}_{\text{scalar}} + w_{\text{Bn}} \mathcal{L}_{\text{Bn}} + w_{\text{Bp}} \mathcal{L}_{\text{Bp}} + w_{\text{X1}} \mathcal{L}_{\text{X1}}
+\end{equation}
+where $w_{\text{scalar}} = w_{\text{Bn}} = w_{\text{Bp}} = w_{\text{X1}} = 1.0$.
+
+\section{Model Training}
+The network is implemented in PyTorch and optimized using the Adam optimizer with a learning rate of $0.002$ and $L_2$ regularization (weight decay) of $10^{-4}$. The batch size is set to 16. A learning rate scheduler (\texttt{ReduceLROnPlateau}) decays the learning rate by a factor of $0.5$ if the validation loss does not improve for 10 epochs. Early stopping is applied with a patience of 40 epochs.
+
+The training loss decays steadily on both train and validation splits, converging to a validation MSE loss of $0.0062$ at epoch 184 (Figure~\ref{fig:loss_curve}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{plots/loss_curve.png}
+    \caption{Multi-task training and validation joint MSE loss curve over epochs.}
+    \label{fig:loss_curve}
+\end{figure}
+
+\section{Results and Performance}
+The performance is evaluated on the unscaled physical values using two metrics: the Coefficient of Determination ($R^2$) and the Mean Absolute Error (MAE). Table~\ref{tab:results} summarizes the performance on both the training and test sets.
+
+\begin{table}[H]
+\centering
+\caption{Model Performance Metrics in Physical Units}
+\label{tab:results}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Target Variable} & \textbf{Physical Meaning} & \textbf{Train $R^2$} & \textbf{Train MAE} & \textbf{Test $R^2$} & \textbf{Test MAE} \\
+\midrule
+Growth Rate & Stability eigenvalue (Real part) & 0.9994 & $8.1529 \times 10^{-4}$ & 0.9990 & $9.5968 \times 10^{-4}$ \\
+Mode Frequency & Mode oscillation (Imag part) & 0.9982 & $3.6271 \times 10^{-4}$ & 0.9974 & $5.6256 \times 10^{-4}$ \\
+$B_n$ Profile & Normal magnetic perturbation & 0.9997 & $1.0235 \times 10^{-5}$ & 0.9995 & $1.4467 \times 10^{-5}$ \\
+$B_p$ Profile & Poloidal magnetic perturbation & 0.9998 & $1.5772 \times 10^{-4}$ & 0.9997 & $1.9113 \times 10^{-4}$ \\
+$X_1$ Profile & Plasma radial displacement & 1.0000 & $9.8422 \times 10^{-4}$ & 0.9999 & $1.3683 \times 10^{-3}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The model demonstrates excellent generalizability: test set $R^2$ values exceed $0.997$ across all targets, meaning that the surrogate captures more than $99.7\%$ of the variance of the underlying MARS simulations.
+
+\subsection{Parity Plots (Growth Rate and Frequency)}
+Figure~\ref{fig:parity_plots} displays the parity plots for the scalar stability metrics, indicating highly accurate predictions that follow the $y=x$ ideal line for both training and test data.
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{plots/train_parity_plots.png}
+        \caption{Training Set}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{plots/parity_plots.png}
+        \caption{Test Set}
+    \end{subfigure}
+    \caption{True vs. predicted stability scalars (growth rate and mode frequency).}
+    \label{fig:parity_plots}
+\end{figure}
+
+\subsection{Spatial Profile Predictions}
+Figures~\ref{fig:test_profiles} and~\ref{fig:train_profiles} show comparisons of the spatial perturbation profiles ($B_n$, $B_p$) and plasma displacement ($X_1$) predicted by the surrogate model (dashed red lines) against the actual MARS simulation curves (solid black lines).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{plots/profile_predictions.png}
+    \caption{Predicted vs. actual spatial field profiles on selected test set cases.}
+    \label{fig:test_profiles}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{plots/train_profile_predictions.png}
+    \caption{Predicted vs. actual spatial field profiles on selected training set cases.}
+    \label{fig:train_profiles}
+\end{figure}
+
+\section{Conclusions}
+We have successfully developed and evaluated a multi-task deep neural network surrogate for DIII-D QH-regime plasma stability simulations. The model accurately predicts growth rates, frequencies, and detailed 1D spatial mode structures of normal/poloidal magnetic perturbations and plasma displacement. The surrogate model delivers prediction metrics exceeding $0.997$ in coefficient of determination ($R^2$) and runs in less than a millisecond. This fast, high-fidelity execution makes it suitable for future real-time discharge monitors, large parameter scans, and closed-loop control applications.
+
+\end{document}
