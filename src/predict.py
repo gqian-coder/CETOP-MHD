@@ -7,10 +7,10 @@ import torch
 
 from model import MARSSurrogateModel
 
-def load_scalers_and_model(scalers_path="scalers.pkl", model_path="mars_model.pt"):
+def load_scalers_and_model(scalers_path="scalers_root1.pkl", model_path="mars_model_root1.pt", hidden_dims=[512, 512, 256, 256]):
     """Loads saved scalers and trained PyTorch model."""
     if not os.path.exists(scalers_path) or not os.path.exists(model_path):
-        raise FileNotFoundError("Model or scalers file not found. Please train the model first.")
+        raise FileNotFoundError(f"Model or scalers file not found at {model_path} or {scalers_path}. Please train the model first.")
         
     with open(scalers_path, "rb") as f:
         scalers = pickle.load(f)
@@ -19,7 +19,7 @@ def load_scalers_and_model(scalers_path="scalers.pkl", model_path="mars_model.pt
     
     model = MARSSurrogateModel(
         input_dim=351, 
-        hidden_dims=[256, 128], 
+        hidden_dims=hidden_dims, 
         scalar_dim=2, 
         bn_dim=50, 
         bp_dim=50, 
@@ -86,20 +86,28 @@ def predict_single_file(mat_file_path, scalers, model, device):
     }
 
 def main():
-    if len(sys.argv) < 2:
-        print("Usage: python predict.py <path_to_mat_file>")
-        sys.exit(1)
-        
-    mat_path = sys.argv[1]
-    if not os.path.exists(mat_path):
-        print(f"Error: File not found at {mat_path}")
+    import argparse
+    parser = argparse.ArgumentParser(description="Run MARS/ML inference.")
+    parser.add_argument("mat_path", type=str, help="Path to MATLAB .mat file to run prediction on.")
+    parser.add_argument("--model_path", type=str, default="mars_model_root1.pt", help="Path to model weights file.")
+    parser.add_argument("--scalers_path", type=str, default="scalers_root1.pkl", help="Path to scalers pickle file.")
+    parser.add_argument("--hidden_dims", type=int, nargs="+", default=[512, 512, 256, 256],
+                        help="List of hidden layer dimensions matching the trained model's encoder.")
+    
+    args = parser.parse_args()
+    if not os.path.exists(args.mat_path):
+        print(f"Error: File not found at {args.mat_path}")
         sys.exit(1)
         
     try:
-        scalers, model, device = load_scalers_and_model()
-        results = predict_single_file(mat_path, scalers, model, device)
+        scalers, model, device = load_scalers_and_model(
+            scalers_path=args.scalers_path,
+            model_path=args.model_path,
+            hidden_dims=args.hidden_dims
+        )
+        results = predict_single_file(args.mat_path, scalers, model, device)
         
-        print(f"\n================ Predictions for {os.path.basename(mat_path)} ================")
+        print(f"\n================ Predictions for {os.path.basename(args.mat_path)} ================")
         print(f"Predicted Growth Rate:  {results['pred_growth_rate']:.6f}")
         print(f"Predicted Frequency:    {results['pred_frequency']:.6f}")
         
