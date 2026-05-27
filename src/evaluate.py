@@ -3,7 +3,8 @@ import pickle
 import numpy as np
 import matplotlib.pyplot as plt
 
-def generate_plots(results_path="test_results.pkl", output_dir="plots"):
+def generate_plots(results_path="test_results.pkl", output_dir="plots", root_name=None):
+    suffix = f"_{root_name}" if root_name else ""
     # Ensure output directory exists
     os.makedirs(output_dir, exist_ok=True)
     
@@ -50,7 +51,7 @@ def generate_plots(results_path="test_results.pkl", output_dir="plots"):
     plt.grid(True, which="both", ls="--", alpha=0.5)
     plt.legend(fontsize=11)
     plt.tight_layout()
-    loss_path = os.path.join(output_dir, "loss_curve.png")
+    loss_path = os.path.join(output_dir, f"loss_curve{suffix}.png")
     plt.savefig(loss_path, dpi=200)
     plt.close()
     print(f"Saved loss curve to {loss_path}")
@@ -92,7 +93,7 @@ def generate_plots(results_path="test_results.pkl", output_dir="plots"):
     
     plt.suptitle('Test Set Parity Plots', fontsize=15, fontweight='bold', y=0.98)
     plt.tight_layout()
-    parity_path = os.path.join(output_dir, "parity_plots.png")
+    parity_path = os.path.join(output_dir, f"parity_plots{suffix}.png")
     plt.savefig(parity_path, dpi=200)
     plt.close()
     print(f"Saved test parity plots to {parity_path}")
@@ -133,7 +134,7 @@ def generate_plots(results_path="test_results.pkl", output_dir="plots"):
         
         plt.suptitle('Training Set Parity Plots', fontsize=15, fontweight='bold', y=0.98)
         plt.tight_layout()
-        train_parity_path = os.path.join(output_dir, "train_parity_plots.png")
+        train_parity_path = os.path.join(output_dir, f"train_parity_plots{suffix}.png")
         plt.savefig(train_parity_path, dpi=200)
         plt.close()
         print(f"Saved training parity plots to {train_parity_path}")
@@ -181,7 +182,7 @@ def generate_plots(results_path="test_results.pkl", output_dir="plots"):
             
     plt.suptitle('Test Set Spatial Mode Structure Prediction vs. MARS Simulations', fontsize=14, fontweight='bold', y=0.99)
     plt.tight_layout()
-    profile_path = os.path.join(output_dir, "profile_predictions.png")
+    profile_path = os.path.join(output_dir, f"profile_predictions{suffix}.png")
     plt.savefig(profile_path, dpi=200)
     plt.close()
     print(f"Saved test profile predictions to {profile_path}")
@@ -229,10 +230,24 @@ def generate_plots(results_path="test_results.pkl", output_dir="plots"):
                 
         plt.suptitle('Training Set Spatial Mode Structure Prediction vs. MARS Simulations', fontsize=14, fontweight='bold', y=0.99)
         plt.tight_layout()
-        train_profile_path = os.path.join(output_dir, "train_profile_predictions.png")
+        train_profile_path = os.path.join(output_dir, f"train_profile_predictions{suffix}.png")
         plt.savefig(train_profile_path, dpi=200)
         plt.close()
         print(f"Saved training profile predictions to {train_profile_path}")
 
 if __name__ == "__main__":
-    generate_plots()
+    import argparse
+    parser = argparse.ArgumentParser(description="Evaluate MARS/ML model.")
+    parser.add_argument("--results_path", type=str, default="test_results.pkl",
+                        help="Path to pickle file containing training results.")
+    parser.add_argument("--output_dir", type=str, default="plots",
+                        help="Directory to save the generated plots.")
+    parser.add_argument("--root_name", type=str, default=None,
+                        help="Root name to suffix the output files (e.g. root1).")
+    
+    args = parser.parse_args()
+    generate_plots(
+        results_path=args.results_path,
+        output_dir=args.output_dir,
+        root_name=args.root_name
+    )

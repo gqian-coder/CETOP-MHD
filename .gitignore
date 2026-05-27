@@ -10,6 +10,7 @@ __pycache__/
 
 # Local datasets and variables
 data/
+results_*.pkl
 #*.pkl
 #*.pt
 

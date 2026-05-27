@@ -25,12 +25,16 @@ def train_model(data_dir, epochs=300, batch_size=64, lr=0.001, weight_decay=1e-4
     if root_name not in ['root1', 'root2']:
         root_name = 'root1' # fallback
         
-    # Paths isolated by root
-    scalers_path = f"scalers_{root_name}.pkl"
-    model_path = f"mars_model_{root_name}.pt"
-    results_path = f"results_{root_name}.pkl"
+    # Build unique suffix for architecture layout
+    arch_suffix = "_".join(map(str, hidden_dims))
+    
+    # Paths isolated by root and architecture layout
+    scalers_path = f"scalers_{root_name}_{arch_suffix}.pkl"
+    model_path = f"mars_model_{root_name}_{arch_suffix}.pt"
+    results_path = f"results_{root_name}_{arch_suffix}.pkl"
     
     print(f"=== Starting MARS/ML Training for {root_name.upper()} ===")
+    print(f"Architecture:   Shared Encoder hidden dims {hidden_dims}")
     print(f"Data directory: {data_dir}")
     print(f"Scalers path:   {scalers_path}")
     print(f"Model path:     {model_path}")
@@ -362,6 +366,8 @@ if __name__ == "__main__":
     parser.add_argument("--lr", type=float, default=0.002, help="Learning rate.")
     parser.add_argument("--dropout", type=float, default=0.1, help="Dropout rate.")
     parser.add_argument("--patience", type=int, default=40, help="Early stopping patience.")
+    parser.add_argument("--hidden_dims", type=int, nargs="+", default=[256, 128],
+                        help="List of hidden layer dimensions for the shared encoder.")
     
     args = parser.parse_args()
     train_model(
@@ -369,6 +375,7 @@ if __name__ == "__main__":
         epochs=args.epochs,
         batch_size=args.batch_size,
         lr=args.lr,
+        hidden_dims=args.hidden_dims,
         dropout_rate=args.dropout,
         patience=args.patience
     )

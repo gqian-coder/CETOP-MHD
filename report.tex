@@ -34,7 +34,7 @@ Predicting plasma stability boundaries and edge mode behavior is essential for a
 \section{Introduction and Data Description}
 The DIII-D quiescent H-mode (QH-regime) is a promising plasma operating state that avoids dangerous edge-localized modes (ELMs) while maintaining high confinement, mitigated by edge-localized low-$n$ coherent MHD modes. Predicting the growth rates, frequencies, and spatial structures of these low-$n$ modes under various plasma resistivity, rotation, and pressure conditions is critical for stability analysis and diagnostics.
 
-We utilize a curated test database consisting of 165 MARS-F simulation runs derived from DIII-D equilibria (Root 1 dataset). Each data point represents a specific physical state defined in MATLAB as a struct (\texttt{QHDB}) with the following variables:
+We utilize a curated database consisting of 2,704 MARS-F simulation runs (Root 1 dataset). Each data point represents a specific physical state defined in MATLAB as a struct (\texttt{QHDB}) with the following variables:
 \begin{itemize}
     \item \textbf{n} (Toroidal mode number): Scalar, indicating mode numbers $n = 1, 2,$ or $3$.
     \item \textbf{bound} (Plasma boundary shape): A discretized $50 \times 2$ coordinate matrix representing the radial/poloidal $(R, Z)$ boundary.
@@ -53,7 +53,7 @@ The simulation targets computed by the MARS-F code include:
 \end{itemize}
 
 \section{Data Preparation and Preprocessing}
-The dataset is split into training ($80\%$), validation ($10\%$), and test ($10\%$) sets, corresponding to 132, 16, and 17 samples respectively. 
+The dataset is split into training ($80\%$), validation ($10\%$), and test ($10\%$) sets, corresponding to 2,163, 270, and 271 samples respectively. 
 
 To train the multi-task neural network, the physical parameters and profiles are preprocessed as follows:
 \begin{enumerate}
@@ -66,11 +66,19 @@ To train the multi-task neural network, the physical parameters and profiles are
     \item \textbf{Scaling:} To ensure stable neural network convergence across different physical scales (e.g., $B_n$ ranges from $10^{-6}$ to $10^{-3}$, while $X_1$ ranges from $0$ to $1$), scikit-learn's \texttt{StandardScaler} is fitted on the training set for both inputs and targets. All data splits are scaled using these fitted parameters. The fitted scalers are pickled to \texttt{scalers.pkl} for deployment.
 \end{enumerate}
 
-\section{Model Architecture}
-A Multi-Task Feedforward Neural Network is designed to share features across the different regression targets, which improves generalization on a small dataset. The model consists of a \textbf{Shared Encoder} followed by four specialized \textbf{Regression Heads}.
+\section{Model Architecture and Architecture Study}
+To identify the optimal capacity for mapping the 351 input features to the multi-task targets on the full 2,704 simulation runs, we perform a systematic architecture study over the depth and width of the Shared Encoder. We evaluate four candidate network topologies:
+\begin{enumerate}
+    \item \textbf{Model A}: 2 hidden layers with [256, 128] hidden units.
+    \item \textbf{Model B}: 2 hidden layers with [512, 256] hidden units.
+    \item \textbf{Model C}: 3 hidden layers with [512, 256, 128] hidden units.
+    \item \textbf{Model D}: 4 hidden layers with [512, 512, 256, 256] hidden units.
+\end{enumerate}
 
+Each fully-connected layer in the encoder is followed by a Layer Normalization layer, a Rectified Linear Unit (ReLU) activation function, and a Dropout layer (rate $0.1$) to prevent overfitting.
+
+The specialized regression heads branch from the final encoder layer:
 \begin{itemize}
-    \item \textbf{Shared Encoder:} Consists of two fully-connected layers with $256$ and $128$ hidden units, respectively. Each linear layer is followed by a Layer Normalization layer, a Rectified Linear Unit (ReLU) activation function, and a Dropout layer (rate $0.1$) to prevent overfitting.
     \item \textbf{Scalar Head:} A sub-network of dimension $\text{Hidden} \to 64 \to \text{ReLU} \to 2$ predicting the scaled growth rate and mode frequency.
     \item \textbf{$B_n$ and $B_p$ Heads:} Sub-networks of dimension $\text{Hidden} \to 64 \to \text{ReLU} \to 50$ predicting the respective spatial field profiles.
     \item \textbf{$X_1$ Displacement Head:} A sub-network of dimension $\text{Hidden} \to 128 \to \text{ReLU} \to 100$ predicting the displacement profile.
@@ -82,39 +90,57 @@ The loss function optimized during training is the weighted sum of the Mean Squa
 \end{equation}
 where $w_{\text{scalar}} = w_{\text{Bn}} = w_{\text{Bp}} = w_{\text{X1}} = 1.0$.
 
-\section{Model Training}
-The network is implemented in PyTorch and optimized using the Adam optimizer with a learning rate of $0.002$ and $L_2$ regularization (weight decay) of $10^{-4}$. The batch size is set to 16. A learning rate scheduler (\texttt{ReduceLROnPlateau}) decays the learning rate by a factor of $0.5$ if the validation loss does not improve for 10 epochs. Early stopping is applied with a patience of 40 epochs.
+\section{Model Training and Hyperparameter Study Results}
+The networks are implemented in PyTorch and optimized using the Adam optimizer with a learning rate of $0.002$ and $L_2$ regularization (weight decay) of $10^{-4}$. The batch size is set to 64. A learning rate scheduler (\texttt{ReduceLROnPlateau}) decays the learning rate by a factor of $0.5$ if the validation loss does not improve for 10 epochs. Early stopping is applied with a patience of 40 epochs.
 
-The training loss decays steadily on both train and validation splits, converging to a validation MSE loss of $0.0062$ at epoch 184 (Figure~\ref{fig:loss_curve}).
+Table~\ref{tab:architecture_sweep} compares the best validation MSE loss achieved by each candidate model.
+
+\begin{table}[H]
+\centering
+\caption{Shared Encoder Architecture Validation Performance Comparison}
+\label{tab:architecture_sweep}
+\begin{tabular}{llcc}
+\toprule
+\textbf{Model} & \textbf{Shared Encoder Layout} & \textbf{Depth} & \textbf{Best Validation Loss (MSE)} \\
+\midrule
+Model A & [256, 128] & 2 layers & 0.0746 \\
+Model B & [512, 256] & 2 layers & 0.0750 \\
+Model C & [512, 256, 128] & 3 layers & 0.0725 \\
+Model D & [512, 512, 256, 256] & 4 layers & \textbf{0.0657} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Model D ($[512, 512, 256, 256]$) achieved the lowest validation loss of $0.0657$, showing that deeper and wider network representations are beneficial for this higher-dimensional simulation dataset. We select Model D as the final surrogate model. The training and validation joint MSE loss curve for Model D is shown in Figure~\ref{fig:loss_curve}.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.7\textwidth]{plots/loss_curve.png}
-    \caption{Multi-task training and validation joint MSE loss curve over epochs.}
+    \includegraphics[width=0.7\textwidth]{plots/loss_curve_root1.png}
+    \caption{Multi-task training and validation joint MSE loss curve over epochs for Model D.}
     \label{fig:loss_curve}
 \end{figure}
 
 \section{Results and Performance}
-The performance is evaluated on the unscaled physical values using two metrics: the Coefficient of Determination ($R^2$) and the Mean Absolute Error (MAE). Table~\ref{tab:results} summarizes the performance on both the training and test sets.
+The performance of the selected Model D is evaluated on the unscaled physical values using the Coefficient of Determination ($R^2$) and the Mean Absolute Error (MAE). Table~\ref{tab:results} summarizes the performance on both the training and test sets.
 
 \begin{table}[H]
 \centering
-\caption{Model Performance Metrics in Physical Units}
+\caption{Model D Performance Metrics on Root 1 Dataset in Physical Units}
 \label{tab:results}
 \begin{tabular}{lccccc}
 \toprule
 \textbf{Target Variable} & \textbf{Physical Meaning} & \textbf{Train $R^2$} & \textbf{Train MAE} & \textbf{Test $R^2$} & \textbf{Test MAE} \\
 \midrule
-Growth Rate & Stability eigenvalue (Real part) & 0.9994 & $8.1529 \times 10^{-4}$ & 0.9990 & $9.5968 \times 10^{-4}$ \\
-Mode Frequency & Mode oscillation (Imag part) & 0.9982 & $3.6271 \times 10^{-4}$ & 0.9974 & $5.6256 \times 10^{-4}$ \\
-$B_n$ Profile & Normal magnetic perturbation & 0.9997 & $1.0235 \times 10^{-5}$ & 0.9995 & $1.4467 \times 10^{-5}$ \\
-$B_p$ Profile & Poloidal magnetic perturbation & 0.9998 & $1.5772 \times 10^{-4}$ & 0.9997 & $1.9113 \times 10^{-4}$ \\
-$X_1$ Profile & Plasma radial displacement & 1.0000 & $9.8422 \times 10^{-4}$ & 0.9999 & $1.3683 \times 10^{-3}$ \\
+Growth Rate & Stability eigenvalue (Real part) & 0.9975 & $1.3364 \times 10^{-3}$ & 0.9950 & $1.8202 \times 10^{-3}$ \\
+Mode Frequency & Mode oscillation (Imag part) & 0.9913 & $1.2121 \times 10^{-3}$ & 0.9833 & $1.9106 \times 10^{-3}$ \\
+$B_n$ Profile & Normal magnetic perturbation & 0.9942 & $3.3596 \times 10^{-5}$ & 0.9845 & $4.2423 \times 10^{-5}$ \\
+$B_p$ Profile & Poloidal magnetic perturbation & 0.9981 & $2.3393 \times 10^{-4}$ & 0.9931 & $3.1073 \times 10^{-4}$ \\
+$X_1$ Profile & Plasma radial displacement & 0.9902 & $6.7009 \times 10^{-3}$ & 0.9867 & $8.3667 \times 10^{-3}$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The model demonstrates excellent generalizability: test set $R^2$ values exceed $0.997$ across all targets, meaning that the surrogate captures more than $99.7\%$ of the variance of the underlying MARS simulations.
+The model demonstrates excellent generalizability: test set $R^2$ values exceed $0.983$ across all targets, confirming that the surrogate captures the MHD properties of the underlying MARS simulations with very high accuracy.
 
 \subsection{Parity Plots (Growth Rate and Frequency)}
 Figure~\ref{fig:parity_plots} displays the parity plots for the scalar stability metrics, indicating highly accurate predictions that follow the $y=x$ ideal line for both training and test data.
@@ -122,12 +148,12 @@ Figure~\ref{fig:parity_plots} displays the parity plots for the scalar stability
 \begin{figure}[H]
     \centering
     \begin{subfigure}[b]{0.48\textwidth}
-        \includegraphics[width=\textwidth]{plots/train_parity_plots.png}
+        \includegraphics[width=\textwidth]{plots/train_parity_plots_root1.png}
         \caption{Training Set}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\textwidth}
-        \includegraphics[width=\textwidth]{plots/parity_plots.png}
+        \includegraphics[width=\textwidth]{plots/parity_plots_root1.png}
         \caption{Test Set}
     \end{subfigure}
     \caption{True vs. predicted stability scalars (growth rate and mode frequency).}
@@ -139,14 +165,14 @@ Figures~\ref{fig:test_profiles} and~\ref{fig:train_profiles} show comparisons of
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.95\textwidth]{plots/profile_predictions.png}
+    \includegraphics[width=0.95\textwidth]{plots/profile_predictions_root1.png}
     \caption{Predicted vs. actual spatial field profiles on selected test set cases.}
     \label{fig:test_profiles}
 \end{figure}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.95\textwidth]{plots/train_profile_predictions.png}
+    \includegraphics[width=0.95\textwidth]{plots/train_profile_predictions_root1.png}
     \caption{Predicted vs. actual spatial field profiles on selected training set cases.}
     \label{fig:train_profiles}
 \end{figure}
