@@ -1,4 +1,5 @@
 import os
+import argparse
 import pickle
 import numpy as np
 import torch
@@ -16,13 +17,25 @@ def set_seed(seed=42):
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
-def train_model(data_dir, epochs=300, batch_size=16, lr=0.001, weight_decay=1e-4, hidden_dims=[256, 128], dropout_rate=0.1, patience=30):
+def train_model(data_dir, epochs=300, batch_size=64, lr=0.001, weight_decay=1e-4, hidden_dims=[256, 128], dropout_rate=0.1, patience=30):
     set_seed(42)
     
-    # Paths
-    scalers_path = "scalers.pkl"
-    model_path = "mars_model.pt"
-    results_path = "test_results.pkl"
+    # Extract root name dynamically (e.g. 'root1' or 'root2')
+    root_name = os.path.basename(os.path.normpath(data_dir)).lower()
+    if root_name not in ['root1', 'root2']:
+        root_name = 'root1' # fallback
+        
+    # Paths isolated by root
+    scalers_path = f"scalers_{root_name}.pkl"
+    model_path = f"mars_model_{root_name}.pt"
+    results_path = f"results_{root_name}.pkl"
+    
+    print(f"=== Starting MARS/ML Training for {root_name.upper()} ===")
+    print(f"Data directory: {data_dir}")
+    print(f"Scalers path:   {scalers_path}")
+    print(f"Model path:     {model_path}")
+    print(f"Results path:   {results_path}")
+    print("-" * 50)
     
     # 1. Prepare Data
     train_dataset, val_dataset, test_dataset, train_meta, test_meta = prepare_data(
@@ -204,7 +217,7 @@ def train_model(data_dir, epochs=300, batch_size=16, lr=0.001, weight_decay=1e-4
     x1_r2 = r2_score(raw_true_x1.flatten(), raw_pred_x1.flatten())
     x1_mae = mean_absolute_error(raw_true_x1.flatten(), raw_pred_x1.flatten())
     
-    print("\n================== TEST SET PERFORMANCE ==================")
+    print(f"\n================== TEST SET PERFORMANCE ({root_name.upper()}) ==================")
     print(f"Growth Rate (scalars[0]):  R² = {gr_r2:.4f}  |  MAE = {gr_mae:.4e}")
     print(f"Mode Frequency (scalars[1]): R² = {fr_r2:.4f}  |  MAE = {fr_mae:.4e}")
     print(f"Bn profile:                  R² = {bn_r2:.4f}  |  MAE = {bn_mae:.4e}")
@@ -278,7 +291,7 @@ def train_model(data_dir, epochs=300, batch_size=16, lr=0.001, weight_decay=1e-4
     tr_x1_r2 = r2_score(raw_train_true_x1.flatten(), raw_train_pred_x1.flatten())
     tr_x1_mae = mean_absolute_error(raw_train_true_x1.flatten(), raw_train_pred_x1.flatten())
     
-    print("\n================== TRAIN SET PERFORMANCE ==================")
+    print(f"\n================== TRAIN SET PERFORMANCE ({root_name.upper()}) ==================")
     print(f"Growth Rate (scalars[0]):  R² = {tr_gr_r2:.4f}  |  MAE = {tr_gr_mae:.4e}")
     print(f"Mode Frequency (scalars[1]): R² = {tr_fr_r2:.4f}  |  MAE = {tr_fr_mae:.4e}")
     print(f"Bn profile:                  R² = {tr_bn_r2:.4f}  |  MAE = {tr_bn_mae:.4e}")
@@ -341,5 +354,21 @@ def train_model(data_dir, epochs=300, batch_size=16, lr=0.001, weight_decay=1e-4
     print(f"Saved evaluation results and training history to {results_path}")
 
 if __name__ == "__main__":
-    data_dir = "/Users/smadireddy/Documents/Projects/CETOP/MARS/data/root1"
-    train_model(data_dir, epochs=300, lr=0.002, hidden_dims=[256, 128], dropout_rate=0.1, patience=40)
+    parser = argparse.ArgumentParser(description="Train MARS/ML surrogate model.")
+    parser.add_argument("--data_dir", type=str, default="/Users/smadireddy/Documents/Projects/CETOP/MARS/data/root1", 
+                        help="Path to MATLAB data folder.")
+    parser.add_argument("--epochs", type=int, default=300, help="Number of training epochs.")
+    parser.add_argument("--batch_size", type=int, default=64, help="Batch size.")
+    parser.add_argument("--lr", type=float, default=0.002, help="Learning rate.")
+    parser.add_argument("--dropout", type=float, default=0.1, help="Dropout rate.")
+    parser.add_argument("--patience", type=int, default=40, help="Early stopping patience.")
+    
+    args = parser.parse_args()
+    train_model(
+        data_dir=args.data_dir,
+        epochs=args.epochs,
+        batch_size=args.batch_size,
+        lr=args.lr,
+        dropout_rate=args.dropout,
+        patience=args.patience
+    )
