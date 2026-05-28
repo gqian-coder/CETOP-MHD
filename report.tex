@@ -177,7 +177,76 @@ Figures~\ref{fig:test_profiles} and~\ref{fig:train_profiles} show comparisons of
     \label{fig:train_profiles}
 \end{figure}
 
+\section{Physical Parameter Scaling sweeps and Marginal Stability Boundaries}
+An important application of the trained multi-task surrogate model is to evaluate stability scaling laws and map operational stability boundaries in sub-millisecond timescales. We select the four scanned cases from the Root 1 dataset and perform:
+\begin{enumerate}
+    \item \textbf{1D sweeps:} Scanning the plasma resistivity and rotation scaling factors independently from $0\times$ to $5\times$ baseline while holding other inputs constant.
+    \item \textbf{2D sweeps:} Mapping a $50 \times 50$ grid of scaling factors in the $(\text{rotation}, \text{resistivity})$ plane to locate the marginal stability boundary ($\gamma = 0$).
+\end{enumerate}
+
+Figures~\ref{fig:sweep_case1} to~\ref{fig:sweep_case4} display the 1D sweeps and corresponding 2D contour maps for each case. The bold black line represents the marginal stability boundary ($\gamma = 0$), dividing the operational parameter space into stable ($\gamma < 0$) and unstable ($\gamma > 0$) regimes. 
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{plots/scan_1d_scaling_QHDB_157188.04060_2_1_1_6.png}
+        \caption{1D Parametric Scans}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{plots/marginal_stability_contour_QHDB_157188.04060_2_1_1_6.png}
+        \caption{2D Marginal Stability Contour}
+    \end{subfigure}
+    \caption{Scaling sweeps and marginal stability boundary for Case 1 (\texttt{QHDB\_157188.04060\_2\_1\_1\_6}).}
+    \label{fig:sweep_case1}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{plots/scan_1d_scaling_QHDB_163519.01750_3_2_1_4.png}
+        \caption{1D Parametric Scans}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{plots/marginal_stability_contour_QHDB_163519.01750_3_2_1_4.png}
+        \caption{2D Marginal Stability Contour}
+    \end{subfigure}
+    \caption{Scaling sweeps and marginal stability boundary for Case 2 (\texttt{QHDB\_163519.01750\_3\_2\_1\_4}).}
+    \label{fig:sweep_case2}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{plots/scan_1d_scaling_QHDB_163518.02350_1_5_2_6.png}
+        \caption{1D Parametric Scans}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{plots/marginal_stability_contour_QHDB_163518.02350_1_5_2_6.png}
+        \caption{2D Marginal Stability Contour}
+    \end{subfigure}
+    \caption{Scaling sweeps and marginal stability boundary for Case 3 (\texttt{QHDB\_163518.02350\_1\_5\_2\_6}).}
+    \label{fig:sweep_case3}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{plots/scan_1d_scaling_QHDB_157109.01963_1_3_1_6.png}
+        \caption{1D Parametric Scans}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \includegraphics[width=\textwidth]{plots/marginal_stability_contour_QHDB_157109.01963_1_3_1_6.png}
+        \caption{2D Marginal Stability Contour}
+    \end{subfigure}
+    \caption{Scaling sweeps and marginal stability boundary for Case 4 (\texttt{QHDB\_157109.01963\_1\_3\_1\_6}).}
+    \label{fig:sweep_case4}
+\end{figure}
+
 \section{Conclusions}
-We have successfully developed and evaluated a multi-task deep neural network surrogate for DIII-D QH-regime plasma stability simulations. The model accurately predicts growth rates, frequencies, and detailed 1D spatial mode structures of normal/poloidal magnetic perturbations and plasma displacement. The surrogate model delivers prediction metrics exceeding $0.997$ in coefficient of determination ($R^2$) and runs in less than a millisecond. This fast, high-fidelity execution makes it suitable for future real-time discharge monitors, large parameter scans, and closed-loop control applications.
+We have successfully developed and evaluated a multi-task deep neural network surrogate for DIII-D QH-regime plasma stability simulations. The model accurately predicts growth rates, frequencies, and detailed 1D spatial mode structures of normal/poloidal magnetic perturbations and plasma displacement. The surrogate model delivers prediction metrics exceeding $0.98$ in coefficient of determination ($R^2$) and runs in less than a millisecond. This fast, high-fidelity execution makes it suitable for future real-time discharge monitors, large parameter scans, and closed-loop control applications.
 
 \end{document}
