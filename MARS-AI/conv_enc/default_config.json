@@ -1,0 +1,76 @@
+{
+  "model": "UnifiedPerRootHeadSurrogate",
+  "description": "Multi-encoder fully-convolutional forward surrogate (circular-conv boundary encoder + conv profile/drive encoders + scalar MLP -> fused latent -> conv/U-Net heads), unified over 2 roots x 3 toroidal modes with a separate head branch per root. The deployed/best conv_enc checkpoint (best.pt) was trained with this default configuration.",
+  "input": {
+    "representation": "structured tensors, n-free (mode number is an output index, not an input)",
+    "components": {
+      "bound": [2, 50],
+      "prof_in": [3, 50],
+      "drive": [2, 50],
+      "eq_scalars": ["QPSI95", "BETAN", "ASPECT"]
+    },
+    "normalisation": "per-channel z-score (stats bundled in best.pt)"
+  },
+  "architecture": {
+    "enc_bound": "CircularConv1D (32,64,128), circular padding",
+    "enc_prof": "Conv1D (32,64,128)",
+    "enc_drive": "Conv1D (32,64,128)",
+    "enc_scalar": "MLP (128,128)",
+    "fuse": "MLP -> latent_dim",
+    "latent_dim": 1024,
+    "head_hidden": [256, 128],
+    "per_root_heads": {
+      "scalar": "latent -> 256 -> 128 -> 3*n_modes  (gamma, omega, log_X1n per mode)",
+      "X1": "latent -> 256 -> 128 -> n_modes*100",
+      "wall": "UNetWallDecoder (circular U-Net + Fourier PE, channels=96) -> n_modes*2*50  (Bn,Bp)"
+    },
+    "n_roots": 2,
+    "n_modes_per_root": 3,
+    "dropout": 0.1,
+    "params": 7256438
+  },
+  "default_training": {
+    "split": "common 80/20 group split (group = shot,ke,km,kr), leak-free",
+    "split_csv": "common_split_8020.csv",
+    "optimizer": "Adam",
+    "lr": 2e-3,
+    "weight_decay": 1e-4,
+    "batch": 64,
+    "epochs": 400,
+    "dropout": 0.1,
+    "ema_decay": 0.99,
+    "lr_warmup_epochs": 20,
+    "lr_schedule": "ReduceLROnPlateau(factor=0.5, patience=10)",
+    "loss": "masked MSE over present (root,n) slots; per-root target normalisation",
+    "command": "PYTHONPATH=. python3 scripts/train_unified.py --per-root-heads --group-split-csv runs/common_split_8020.csv --out runs/cs_unified_prh"
+  },
+  "scenarios": {
+    "single_mode_root1": {
+      "description": "Single root, explicit n one-hot input (scalar_dim 6). Class MARSFSurrogate. Trails the MLP on scalars (omega) and is unstable on data-limited Root2.",
+      "scalar_dim": 6,
+      "model": "MARSFSurrogate",
+      "command": "PYTHONPATH=. python3 scripts/train.py --root Root1 --split group"
+    },
+    "multi_mode_shared_head": {
+      "description": "n-free input, ONE shared 6-slot head (MultiModeSurrogate, ~4.5M params). Cheaper than per-root-head; marginally lower Root2 specialisation.",
+      "model": "MultiModeSurrogate",
+      "n_slots": 6
+    },
+    "unified_per_root_head_default": {
+      "description": "n-free input, SEPARATE head branch per root (the shipped best.pt, UnifiedPerRootHeadSurrogate). Each root's heads fully specialise; best conv accuracy on both roots.",
+      "model": "UnifiedPerRootHeadSurrogate",
+      "lr": 2e-3
+    },
+    "plus_gamma_relative": {
+      "description": "Add epsilon-floored relative-gamma MSE for sharper in-distribution small-gamma. Separate checkpoint.",
+      "flag": "--gamma-rel-loss 3.0 --gamma-rel-eps 0.01"
+    },
+    "plus_gamma_monotone": {
+      "description": "Add gamma-monotone-in-resistivity hinge for the stability-boundary map. Separate checkpoint; not stackable with gamma-relative.",
+      "flag": "--gamma-mono 1.0 --gamma-mono-factor 3.162"
+    },
+    "data_limited_note": {
+      "description": "Use lr=1e-3 for Root2-only / data-limited training: the conv encoder diverges at lr=2e-3 on small group sets (~9 batches/epoch)."
+    }
+  }
+}

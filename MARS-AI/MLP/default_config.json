@@ -1,0 +1,67 @@
+{
+  "model": "SharedEncoderMLPUnified",
+  "description": "Fully-connected 'Shared Encoder' MLP forward surrogate (Madireddy et al., Model D), unified over 2 roots x 3 toroidal modes. The deployed/best MLP checkpoint (best.pt) was trained with this default configuration.",
+  "input": {
+    "representation": "flattened structured input, n-free",
+    "in_dim": 353,
+    "components": {
+      "bound": [2, 50],
+      "prof_in": [3, 50],
+      "drive": [2, 50],
+      "eq_scalars": ["QPSI95", "BETAN", "ASPECT"]
+    },
+    "normalisation": "per-channel z-score (stats bundled in best.pt)"
+  },
+  "architecture": {
+    "shared_encoder_hidden": [512, 512, 256, 256],
+    "encoder_block": "Linear -> LayerNorm -> ReLU -> Dropout",
+    "dropout": 0.1,
+    "per_root_heads": {
+      "scalar": "256 -> 64 -> 3*n_modes  (gamma, omega, log_X1n per mode)",
+      "Bn": "256 -> 64 -> n_modes*50",
+      "Bp": "256 -> 64 -> n_modes*50",
+      "X1": "256 -> 128 -> n_modes*100"
+    },
+    "n_roots": 2,
+    "n_modes": 3,
+    "params": 926146
+  },
+  "default_training": {
+    "split": "common 80/20 group split (group = shot,ke,km,kr), leak-free",
+    "split_csv": "common_split_8020.csv",
+    "optimizer": "Adam",
+    "lr": 2e-3,
+    "weight_decay": 1e-4,
+    "batch": 64,
+    "epochs": 400,
+    "dropout": 0.1,
+    "ema_decay": 0.99,
+    "lr_warmup_epochs": 20,
+    "lr_schedule": "ReduceLROnPlateau(factor=0.5, patience=10)",
+    "loss": "masked MSE over present (root,n) slots; per-root target normalisation",
+    "command": "PYTHONPATH=. python3 scripts/train_unified.py --mlp --per-root-heads --group-split-csv runs/common_split_8020.csv --out runs/uni_mlp_orig"
+  },
+  "scenarios": {
+    "single_mode_root1": {
+      "description": "Model D as in the paper: one root, explicit n one-hot input (in_dim 356), separate model per root. Class SharedEncoderMLP.",
+      "in_dim": 356,
+      "model": "SharedEncoderMLP",
+      "command": "PYTHONPATH=. python3 scripts/train_mlp_baseline.py --root Root1 --out runs/mlp_root1"
+    },
+    "unified_default": {
+      "description": "Both roots x 3 modes from one n-free input (the shipped best.pt). Best single deployable: structural n-leak removal + 5x fewer params than conv at matched accuracy.",
+      "lr": 2e-3
+    },
+    "plus_gamma_relative": {
+      "description": "Add epsilon-floored relative-gamma MSE for sharper in-distribution small-gamma (near-marginal scans). Separate checkpoint.",
+      "flag": "--gamma-rel-loss 3.0 --gamma-rel-eps 0.01"
+    },
+    "plus_gamma_monotone": {
+      "description": "Add gamma-monotone-in-resistivity hinge for the stability-boundary map (higher boundary accuracy/recall at an in-distribution cost). Separate checkpoint; cannot be stacked with gamma-relative.",
+      "flag": "--gamma-mono 1.0 --gamma-mono-factor 3.162"
+    },
+    "data_limited_note": {
+      "description": "On the data-limited Root2 the conv single-mode model is unstable; the MLP is robust in single-mode form. lr=1e-3 is recommended if a run diverges on small splits."
+    }
+  }
+}
