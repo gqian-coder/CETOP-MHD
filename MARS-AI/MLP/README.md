@@ -27,32 +27,65 @@ equilibrium input.
 ## Architecture
 
 ```
-flat input (353-d, n-free)
+flat input  x  (353-d, "n-free": no toroidal-mode-number input)
   = bound(2×50=100) + prof_in(3×50=150) + drive(2×50=100) + eq-scalars(3)
         │
         ▼
   Shared encoder  [512, 512, 256, 256]
   (each layer: Linear → LayerNorm → ReLU → Dropout(0.1))
-        │  256-d latent
-        ├─ per-root scalar head  256→64→3·n   (γ, ω, log_X1n per mode)
-        ├─ per-root Bn head      256→64→50·n
-        ├─ per-root Bp head      256→64→50·n
-        └─ per-root X1 head      256→128→100·n
+        │  256-d latent z   (one z per equilibrium — shared by both roots)
+        │
+        ├──── Root1 head branch ────┐        ├──── Root2 head branch ────┐
+        │  scalar 256→64 →9         │        │  scalar 256→64 →9         │
+        │  Bn     256→64 →150       │        │  Bn     256→64 →150       │
+        │  Bp     256→64 →150       │        │  Bp     256→64 →150       │
+        │  X1     256→128→300       │        │  X1     256→128→300       │
+        └──────────┬────────────────┘        └──────────┬────────────────┘
+                   │  reshape to 3 modes                 │  reshape to 3 modes
+                   └──────────────┬──────────────────────┘
+                                  ▼
+            concatenate → 6 output slots  (2 roots × 3 modes)
+            slot = (root−1)·3 + (n−1),   root ∈ {1,2},  n ∈ {1,2,3}
+            γ, ω, log_X1n : (6,)     X1 : (6,100)     Bn, Bp : (6,50)
 ```
+
+**Why "n-free" — `n` is an output index, not an input.** For a fixed equilibrium
+`(shot, ke, km, kr)` the MARS-F cases for toroidal mode numbers `n = 1, 2, 3` have
+**byte-identical inputs** (same boundary, profiles, drive, scalars) — only the
+eigen-*outputs* differ. So `n` is not an independent physical input. Feeding it as a
+one-hot (the original 356-d Model D) just stores each equilibrium three times and
+lets the `n=1` copy leak into training while the `n=2` copy tests. The unified model
+therefore **drops `n` from the input** (353-d instead of 356-d — hence *n-free*) and
+instead predicts the **whole `n=1,2,3` spectrum at the output** in one pass. This
+removes the `n`-duplication leak by construction and yields the most-unstable mode
+(`argmax_n γ`) directly.
+
+**How both roots come out at once — two parallel head branches.** Root1 and Root2
+are the **two distinct unstable eigenmodes** (two roots of the same dispersion
+relation) of the *same* equilibrium, so they share the *same* input and the *same*
+encoder latent `z`. The unified model has **two parallel sets of heads off `z` — one
+branch per root** (`root_scalar[0/1]`, `root_bn`, `root_bp`, `root_x1`, an
+`nn.ModuleList` of length `n_roots=2`). Each branch emits that root's full 3-mode
+spectrum (scalar head → `3 modes × 3` values; Bn/Bp → `3 × 50`; X1 → `3 × 100`). The
+two branches are concatenated into **6 `(root, n)` slots**, so a single forward pass
+returns *both* roots × *all three* modes. During training a per-slot **presence mask**
+zeroes the loss for any `(root, n)` absent for a given equilibrium (≈22% of groups
+are incomplete), and each root uses its **own target normalisation** (Root1 and Root2
+γ live on different scales).
 
 - **Input** is the structured equilibrium: plasma boundary `(R,Z)`, the three
   equilibrium profiles (`pprime`, `ffprime`, `ne`), the two drive profiles
   (`log10|resistivity|`, `rot`), and three equilibrium scalars
-  (`QPSI95`, `BETAN`, `ASPECT`). The toroidal mode number `n` is **not** an input
-  — it is an output index (removing the `n`-duplication leak by construction).
+  (`QPSI95`, `BETAN`, `ASPECT`). No toroidal mode number.
 - **Outputs** per `(root, n)` slot: growth rate `γ`, frequency `ω`, X1 normalisation
   factor `log_X1n`, the X1 radial mode structure (100 pts), and the wall fields
   `Bn`, `Bp` (50 poloidal pts each).
 - **Parameters:** ~0.93 M (≈ 5–8× smaller than the conv model at matched accuracy).
 
-`SharedEncoderMLP` is the original single-root Model D (explicit `n` one-hot,
-356-d input). `SharedEncoderMLPUnified` (the deployed model) drops `n` and adds a
-per-root head branch.
+`SharedEncoderMLP` is the original single-root, single-mode Model D (explicit `n`
+one-hot, 356-d input, one model per root). `SharedEncoderMLPUnified` (the deployed
+model) is the n-free, two-root-branch network above: one network serving both roots
+and the full spectrum.
 
 ---
 
