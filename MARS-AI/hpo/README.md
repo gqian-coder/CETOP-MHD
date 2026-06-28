@@ -91,13 +91,17 @@ The 20-eval runs above are a *demonstration* budget. To check sufficiency (see
 
 | Phase | budget | 20-eval best | **scaled-budget best** | Δ | architecture (20-eval → scaled) | params |
 |---|---|---|---|---|---|---|
-| presets | 50 evals | 0.9642 | **0.9691** | +0.0049 | E `[1024,512,256,256]` → E (same) | 1.37 M |
-| option1 | 150 evals | 0.9569 | **0.9679** | +0.0110 | `[256,128]` → **`[1024,1024]`** (changed) | 2.19 M |
+| presets | 50 evals | 0.9642 | 0.9691 | +0.0049 | E `[1024,512,256,256]` → E (same) | 1.37 M |
+| option1 | 150 evals | 0.9569 | 0.9679 | +0.0110 | `[256,128]` → **`[1024,1024]`** (changed) | 2.19 M |
+| **option2** | 400 evals | 0.9649 | **0.9731** | +0.0082 | `[512,1024,512]` → **`[128,1024,512,1024,512]`** | 2.20 M |
 
 - **presets**: same best *architecture* (already resolved at 20 evals) but better *training
   HPs* (lr 5.5e-4→7.6e-4, batch 66→31, warm-up 5→13) → +0.005.
 - **option1**: the best *architecture* **changed** (`[256,128]` → `[1024,1024]`) and the
   winner was **found past eval 50** — i.e. 20 evals was genuinely too few for the 32-arch space.
+- **option2** (full per-layer NAS): the 400-eval budget found a deep non-monotone
+  `[128,1024,512,1024,512]` at **0.9731**, the best of all modes — far beyond what 20 evals
+  reached (`weight_decay` settled near the widened 1e-8 edge, confirming the range repair).
 
 Scaled-budget bests + params are in `results/best_config.json` (`scaled_budget_search`);
 per-eval logs in `results/{presets,option1}_v2_results.csv`. Plot:
