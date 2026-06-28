@@ -82,5 +82,32 @@
       "baseline": 0.932,
       "delta": 0.0047
     }
+  },
+  "scaled_budget_search": {
+    "note": "Improved search (HPO_DeepHyper_Plan \u00a712): scaled max_evals, enlarged initial design (n_initial_points), weight_decay range widened to 1e-8; multi-fidelity kept; presets & option1 run in parallel one-per-GPU. Same 150-epoch search budget / val objective.",
+    "presets_50evals": {
+      "val_R2": 0.9691,
+      "hidden": "[1024, 512, 256, 256]",
+      "params": 1370562,
+      "lr": 0.0007608703470538,
+      "weight_decay": 2.396920866039624e-05,
+      "dropout": 0.0,
+      "batch": 31,
+      "warmup_epochs": 13
+    },
+    "option1_150evals": {
+      "val_R2": 0.9679,
+      "hidden": "[1024, 1024]",
+      "params": 2189762,
+      "lr": 0.0008924074802766,
+      "weight_decay": 1.64565274613657e-05,
+      "dropout": 0.0,
+      "batch": 32,
+      "warmup_epochs": 16
+    },
+    "vs_20eval": {
+      "presets": "0.9642 -> 0.9691 (+0.0049, same arch E, better training HPs)",
+      "option1": "0.9569 -> 0.9679 (+0.0110, arch [256,128] -> [1024,1024])"
+    }
   }
 }

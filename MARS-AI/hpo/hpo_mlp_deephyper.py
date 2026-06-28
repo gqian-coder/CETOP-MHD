@@ -126,7 +126,7 @@ def val_objective(model, device):
 # ── architecture search spaces ──────────────────────────────────────────────
 def add_common(p):
     p.add_hyperparameter((1e-4, 1e-2, "log-uniform"), "lr", default_value=2e-3)
-    p.add_hyperparameter((1e-6, 1e-2, "log-uniform"), "weight_decay", default_value=1e-4)
+    p.add_hyperparameter((1e-8, 1e-2, "log-uniform"), "weight_decay", default_value=1e-4)
     p.add_hyperparameter([0.0, 0.05, 0.1, 0.2, 0.3], "dropout", default_value=0.1)
     p.add_hyperparameter((16, 256, "log-uniform"), "batch", default_value=64)
     p.add_hyperparameter((0, 40), "warmup_epochs", default_value=20)
@@ -222,8 +222,10 @@ def run_phase(phase, args):
     evaluator = Evaluator.create(run_fn, method=method, method_kwargs=mk)
     stopper = (SuccessiveHalvingStopper(max_steps=args.epochs, min_steps=args.min_steps)
                if args.multi_fidelity else None)
-    search = CBO(problem, evaluator, random_state=args.seed, log_dir=str(out),
-                 stopper=stopper, verbose=1)
+    cbo_kwargs = dict(random_state=args.seed, log_dir=str(out), stopper=stopper, verbose=1)
+    if args.n_initial_points:
+        cbo_kwargs["n_initial_points"] = args.n_initial_points
+    search = CBO(problem, evaluator, **cbo_kwargs)
     t0 = time.time()
     results = search.search(max_evals=args.max_evals)
     dt = time.time() - t0
@@ -253,6 +255,8 @@ def main():
     ap.add_argument("--multi-fidelity", action="store_true", default=True)
     ap.add_argument("--no-multi-fidelity", dest="multi_fidelity", action="store_false")
     ap.add_argument("--min-steps", type=int, default=20)
+    ap.add_argument("--n-initial-points", type=int, default=0,
+                    help="size of the random initial design before BO (0 = CBO default)")
     ap.add_argument("--method", default="serial", choices=["serial", "thread", "process"])
     ap.add_argument("--workers", type=int, default=max(1, _NGPU))
     ap.add_argument("--seed", type=int, default=0)
