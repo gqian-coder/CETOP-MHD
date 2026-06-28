@@ -120,5 +120,16 @@
       "batch": 71,
       "warmup_epochs": 40
     }
+  },
+  "final_deployable_topk_4split_test": {
+    "note": "Top-k (3 mode winners + baseline) retrained 400ep+EMA across 4 splits, ranked on untouched test (mean R2 over 10 cells).",
+    "ranking": {
+      "option1_v2 [1024,1024]": 0.9367,
+      "option2_v2 [128,1024,512,1024,512]": 0.9365,
+      "presets_v2 [1024,512,256,256]": 0.9351,
+      "baseline [512,512,256,256]": 0.932
+    },
+    "winner": "option1_v2 [1024,1024]",
+    "note2": "option2 best on val (0.9731) but ties option1 on test; pick simplest top performer; +0.005 over baseline"
   }
 }

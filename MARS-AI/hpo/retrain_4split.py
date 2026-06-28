@@ -30,10 +30,14 @@ IN_DIM = 2 * 50 + 3 * 50 + 2 * 50 + EQ_DIM          # 353
 TARGETS = ("gamma", "omega", "X1", "Bn", "Bp")
 
 CONFIGS = {
-    "hpo_winner": dict(hidden=(512, 1024, 512), lr=3.4912131427e-3, weight_decay=4.5912404e-6,
-                       dropout=0.05, batch=23, warmup=36),
-    "baseline":   dict(hidden=(512, 512, 256, 256), lr=2e-3, weight_decay=1e-4,
-                       dropout=0.1, batch=64, warmup=20),
+    "presets_v2":  dict(hidden=(1024, 512, 256, 256), lr=7.608703470538e-4, weight_decay=2.396920866e-5,
+                        dropout=0.0, batch=31, warmup=13),
+    "option1_v2":  dict(hidden=(1024, 1024), lr=8.924074802766e-4, weight_decay=1.64565274e-5,
+                        dropout=0.0, batch=32, warmup=16),
+    "option2_v2":  dict(hidden=(128, 1024, 512, 1024, 512), lr=2.334e-3, weight_decay=0.0,
+                        dropout=0.0, batch=71, warmup=40),
+    "baseline":    dict(hidden=(512, 512, 256, 256), lr=2e-3, weight_decay=1e-4,
+                        dropout=0.1, batch=64, warmup=20),
 }
 _collate = lambda items: {k: torch.stack([it[k] for it in items], 0) for k in items[0]}
 

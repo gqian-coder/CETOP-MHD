@@ -103,6 +103,13 @@ The 20-eval runs above are a *demonstration* budget. To check sufficiency (see
   `[128,1024,512,1024,512]` at **0.9731**, the best of all modes — far beyond what 20 evals
   reached (`weight_decay` settled near the widened 1e-8 edge, confirming the range repair).
 
+**Top-k → 4-split test confirmation.** The 3 mode winners + baseline retrained 400ep+EMA on
+the 4 splits, ranked on the untouched **test** set (mean R² over 10 cells): option1_v2
+`[1024,1024]` **0.9367** ≈ option2_v2 0.9365 > presets_v2 0.9351 > baseline 0.9320. option2
+won on *val* but ties option1 on *test* → **final deployable: option1_v2 `[1024,1024]`**
+(simplest top performer, +0.005 over baseline). See `plots/confirmation.png`,
+`results/phase6_v2_aggregate.json`.
+
 Scaled-budget bests + params are in `results/best_config.json` (`scaled_budget_search`);
 per-eval logs in `results/{presets,option1}_v2_results.csv`. Plot:
 `python plot_hpo_v2.py` → `plots/hpo_v2_trajectory.png`.
