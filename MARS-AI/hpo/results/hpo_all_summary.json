@@ -1,0 +1,96 @@
+{
+  "presets": {
+    "phase": "presets",
+    "n_evals": 20,
+    "wall_time_s": 106.7,
+    "best_objective": 0.9642436765132992,
+    "best_config": {
+      "arch": "E",
+      "batch": "66",
+      "dropout": 0.0,
+      "lr": 0.0005483703374321,
+      "warmup_epochs": "5",
+      "weight_decay": 0.0001663018191519
+    },
+    "best_metadata": {
+      "epochs_run": "150",
+      "n_params": "1370562",
+      "hidden": "[1024, 512, 256, 256]",
+      "R1_gamma": 0.9947,
+      "R1_omega": 0.9666,
+      "R1_X1": 0.9818,
+      "R1_Bn": 0.9796,
+      "R1_Bp": 0.9897,
+      "R2_gamma": 0.9502,
+      "R2_omega": 0.96,
+      "R2_X1": 0.9443,
+      "R2_Bn": 0.9235,
+      "R2_Bp": 0.9519
+    }
+  },
+  "option1": {
+    "phase": "option1",
+    "n_evals": 20,
+    "wall_time_s": 179.4,
+    "best_objective": 0.9569180405729968,
+    "best_config": {
+      "batch": "20",
+      "dropout": 0.0,
+      "lr": 0.0019201255300013,
+      "n_layers": "2",
+      "warmup_epochs": "16",
+      "weight_decay": 0.0002054892043439,
+      "width0": "256",
+      "width_decay": 0.5
+    },
+    "best_metadata": {
+      "epochs_run": "150",
+      "n_params": "324418",
+      "hidden": "[256, 128]",
+      "R1_gamma": 0.9917,
+      "R1_omega": 0.9634,
+      "R1_X1": 0.9756,
+      "R1_Bn": 0.9642,
+      "R1_Bp": 0.9856,
+      "R2_gamma": 0.9316,
+      "R2_omega": 0.9501,
+      "R2_X1": 0.9235,
+      "R2_Bn": 0.9243,
+      "R2_Bp": 0.9592
+    }
+  },
+  "option2": {
+    "phase": "option2",
+    "n_evals": 20,
+    "wall_time_s": 209.9,
+    "best_objective": 0.9648600126819517,
+    "best_config": {
+      "batch": "23",
+      "dropout": 0.05,
+      "lr": 0.0034912131427,
+      "n_layers": "3",
+      "warmup_epochs": "36",
+      "weight_decay": 4.5912404e-06,
+      "width_1": "512",
+      "width_2": "1024",
+      "width_3": "512",
+      "width_4": "128",
+      "width_5": "128"
+    },
+    "best_metadata": {
+      "epochs_run": "150",
+      "n_params": "1681346",
+      "hidden": "[512, 1024, 512]",
+      "R1_gamma": 0.9929,
+      "R1_omega": 0.9663,
+      "R1_X1": 0.9806,
+      "R1_Bn": 0.9813,
+      "R1_Bp": 0.9926,
+      "R2_gamma": 0.9487,
+      "R2_omega": 0.9544,
+      "R2_X1": 0.9455,
+      "R2_Bn": 0.9233,
+      "R2_Bp": 0.963
+    }
+  }
+}

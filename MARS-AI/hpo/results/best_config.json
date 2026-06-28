@@ -1,0 +1,86 @@
+{
+  "search": "DeepHyper 0.10.1 CBO + multi-fidelity SuccessiveHalving; 20 evals/phase; 150-epoch search budget; objective = mean validation R2 over 10 (root x target) cells; raw (non-EMA) weights evaluated during search; test split untouched.",
+  "phase_bests": {
+    "presets": {
+      "val_R2": 0.9642,
+      "hidden": "[1024, 512, 256, 256]",
+      "params": 1370562,
+      "lr": 0.0005483703374321,
+      "weight_decay": 0.0001663018191519,
+      "dropout": 0.0,
+      "batch": 66,
+      "warmup_epochs": 5
+    },
+    "option1": {
+      "val_R2": 0.9569,
+      "hidden": "[256, 128]",
+      "params": 324418,
+      "lr": 0.0019201255300013,
+      "weight_decay": 0.0002054892043439,
+      "dropout": 0.0,
+      "batch": 20,
+      "warmup_epochs": 16
+    },
+    "option2": {
+      "val_R2": 0.9649,
+      "hidden": "[512, 1024, 512]",
+      "params": 1681346,
+      "lr": 0.0034912131427,
+      "weight_decay": 4.5912404e-06,
+      "dropout": 0.05,
+      "batch": 23,
+      "warmup_epochs": 36
+    }
+  },
+  "overall_best": {
+    "name": "hpo_winner (Option 2 / per-layer NAS)",
+    "hidden": [
+      512,
+      1024,
+      512
+    ],
+    "params": 1681346,
+    "lr": 0.0034912131427,
+    "weight_decay": 4.5912404e-06,
+    "dropout": 0.05,
+    "batch": 23,
+    "warmup_epochs": 36,
+    "full_recipe": {
+      "epochs": 400,
+      "ema_decay": 0.99,
+      "optimizer": "Adam",
+      "lr_schedule": "ReduceLROnPlateau(factor=0.5, patience=10)",
+      "loss": "masked multi-task MSE",
+      "target_norm": "per-root"
+    }
+  },
+  "baseline_hand_tuned": {
+    "name": "deployed unified MLP (uni_mlp_orig design)",
+    "hidden": [
+      512,
+      512,
+      256,
+      256
+    ],
+    "params": 926146,
+    "lr": 0.002,
+    "weight_decay": 0.0001,
+    "dropout": 0.1,
+    "batch": 64,
+    "warmup_epochs": 20,
+    "full_recipe": {
+      "epochs": 400,
+      "ema_decay": 0.99,
+      "optimizer": "Adam",
+      "lr_schedule": "ReduceLROnPlateau(factor=0.5, patience=10)"
+    }
+  },
+  "phase6_test_4split": {
+    "note": "per-target R2, mean over 4 group splits, on the untouched test set; see phase6_aggregate.json",
+    "mean_R2_over_10_cells": {
+      "hpo_winner": 0.9367,
+      "baseline": 0.932,
+      "delta": 0.0047
+    }
+  }
+}

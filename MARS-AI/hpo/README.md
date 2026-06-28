@@ -1,0 +1,128 @@
+# Hyperparameter & architecture search with DeepHyper (`hpo/`)
+
+Automated **Bayesian hyperparameter optimization + light neural-architecture search**
+for the unified MLP forward surrogate (`SharedEncoderMLPUnified`, see [`../MLP`](../MLP)),
+using [DeepHyper](https://deephyper.readthedocs.io/) Centralized Bayesian Optimization
+(CBO). This directory holds the **pipeline scripts, the search results, the searched best
+architecture, and the plots**.
+
+The headline result: the automated search found a **better** configuration than the
+hand-tuned recipe — a non-monotone `[512, 1024, 512]` MLP — and it **matches or beats the
+hand-tuned baseline on all 10 (root × target) test cells**, 4-split mean, on the untouched
+test set (**+0.005 mean R²**).
+
+---
+
+## Contents
+
+| path | what |
+|------|------|
+| [`hpo_mlp_deephyper.py`](hpo_mlp_deephyper.py) | the search pipeline — 3 architecture-search modes (`--phase presets/option1/option2/all`), shared Tier-1 optimization HPs, multi-fidelity early-discarding |
+| [`retrain_4split.py`](retrain_4split.py) | Phase 6 — retrain the winner + baseline at the full 400-ep + EMA recipe across the 4 splits, evaluate on test |
+| [`plot_hpo_trajectory.py`](plot_hpo_trajectory.py) | **self-contained** — search-trajectory plots from `results/*.csv` |
+| [`plot_phase6.py`](plot_phase6.py) | **self-contained** — winner-vs-baseline test comparison from `results/phase6_aggregate.json` |
+| `results/best_config.json` | **the searched best architecture + parameters** (headline deliverable) |
+| `results/{presets,option1,option2}_{summary.json,results.csv}` | per-phase best + full per-evaluation log |
+| `results/hpo_all_summary.json` | consolidated 3-phase summary |
+| `results/phase6_aggregate.json`, `results/phase6_per_split/` | Phase-6 test metrics (4-split mean±std + per-split) |
+| `plots/` | the generated figures (below) |
+
+---
+
+## The three architecture-search modes
+
+All three share the Tier-1 optimization HPs (`lr, weight_decay, dropout, batch, warmup_epochs`)
+and differ only in how the architecture is parameterized:
+
+- **`presets`** — categorical over 5 hand-designed shapes (paper Model A–E).
+- **`option1`** — parametric **depth × first-width × shrink** (`n_layers`, `width0`,
+  `width_decay`) → monotone pyramids.
+- **`option2`** — independent **per-layer widths** with ConfigSpace conditions
+  (`width_k` active iff `n_layers ≥ k`) → arbitrary topologies (true NAS).
+
+Search setup: DeepHyper CBO, **20 evaluations/phase**, multi-fidelity
+`SuccessiveHalvingStopper` (early-discard by the epoch-wise val curve), 150-epoch search
+budget, objective = **mean validation R²** over the 10 cells {γ, ω, X1, Bn, Bp} × {Root1,
+Root2}, evaluating **raw (non-EMA) weights** during search. The test split is never touched.
+
+### Search results (best per phase, 150-epoch search budget, val R²)
+
+| Phase | Best val R² | Architecture | Params | key HPs |
+|---|---|---|---|---|
+| presets | 0.9642 | `[1024,512,256,256]` (E) | 1.37 M | lr 5.5e-4, wd 1.7e-4, drop 0.0 |
+| option1 | 0.9569 | `[256,128]` | 0.32 M | n_layers 2, width0 256, decay 0.5 |
+| **option2** | **0.9649** | **`[512,1024,512]`** | 1.68 M | n_layers 3, lr 3.5e-3, drop 0.05 |
+
+Each successive level of freedom helps: presets recover a strong large model; Option 1
+*decouples depth/width* and surfaces a compact `[256,128]` at ~4× fewer params; Option 2's
+per-layer freedom finds a **non-monotone `[512,1024,512]`** topology that beats both — a shape
+neither presets nor the monotone-shrink Option 1 can express.
+
+![HPO search trajectory](plots/hpo_trajectory.png)
+
+*Best-so-far validation accuracy vs search iteration; ★ marks each phase's best. CBO finds
+strong configs within the first few evaluations.*
+
+---
+
+## Searched best architecture (the deliverable)
+
+See [`results/best_config.json`](results/best_config.json). Overall winner (Option 2):
+
+```json
+{ "hidden": [512, 1024, 512], "lr": 3.49e-3, "weight_decay": 4.6e-6,
+  "dropout": 0.05, "batch": 23, "warmup_epochs": 36,
+  "full_recipe": { "epochs": 400, "ema_decay": 0.99, "optimizer": "Adam",
+                   "lr_schedule": "ReduceLROnPlateau(0.5, patience 10)" } }
+```
+
+Notably every phase winner landed on **low dropout (0–0.05)** and **weight decay ≈ 1e-4 → 0**,
+consistent with the project finding that stronger weight decay over-regularizes this model.
+
+---
+
+## Phase 6 — confirmation on the untouched test set (4-split)
+
+The winner `[512,1024,512]` and the hand-tuned baseline `[512,512,256,256]` (the deployed
+`uni_mlp_orig` design) were each **retrained from scratch** at the full recipe (400 ep, EMA
+0.99) on **all 4 group splits** and evaluated on each split's **held-out test** set.
+
+| | HPO winner `[512,1024,512]` | hand-tuned baseline `[512,512,256,256]` |
+|---|---|---|
+| **mean test R² over 10 cells** | **0.9367** | 0.9320 |
+
+The winner is ≥ baseline on **all 10 cells** (largest gains on the data-limited Root2 spatial
+fields: X1 +0.012, Bn +0.009). Full per-target table in `results/phase6_aggregate.json`.
+
+![Phase 6 winner vs baseline](plots/phase6_comparison.png)
+
+> "Hand-tuned baseline" = the **same architecture and hyperparameters as the deployed
+> `uni_mlp_orig`** ([`../MLP`](../MLP)), retrained from scratch on each split with identical
+> code so the only variable vs the winner is the searched config.
+
+---
+
+## Running it
+
+**Regenerate the plots (self-contained — only numpy/pandas/matplotlib):**
+
+```bash
+python plot_hpo_trajectory.py     # -> plots/hpo_trajectory.png, plots/hpo_summary.png
+python plot_phase6.py             # -> plots/phase6_comparison.png
+```
+
+**Re-run the search / retrain (requires the MARS-AI *training* environment):**
+`hpo_mlp_deephyper.py` and `retrain_4split.py` import the `marsai` package (dataset, masked
+loss, `SharedEncoderMLPUnified`) and need the QHDB `.mat` dataset under `dataset/Root{1,2}/`
+plus the split CSVs (`runs/common_split_8020.csv`, `runs/split_v{1,2,3}.csv`) and
+`deephyper` (`pip install deephyper`, Python ≥3.10). From the training repo root:
+
+```bash
+# 3-phase architecture+HP search
+PYTHONPATH=. python hpo/hpo_mlp_deephyper.py --phase all --max-evals 20 \
+    --epochs 150 --eval-every 10 --min-steps 30 --method serial
+
+# Phase 6 confirmation across the 4 splits (parallelize over 2 GPUs)
+PYTHONPATH=. python hpo/retrain_4split.py --splits common_split_8020,split_v1 --device cuda:0
+PYTHONPATH=. python hpo/retrain_4split.py --splits split_v2,split_v3      --device cuda:1
+```
