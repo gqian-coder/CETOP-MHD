@@ -122,22 +122,44 @@ per-eval logs in `results/{presets,option1}_v2_results.csv`. Plot:
 
 ## Phase 6 — confirmation on the untouched test set (4-split)
 
-The winner `[512,1024,512]` and the hand-tuned baseline `[512,512,256,256]` (the deployed
-`uni_mlp_orig` design) were each **retrained from scratch** at the full recipe (400 ep, EMA
-0.99) on **all 4 group splits** and evaluated on each split's **held-out test** set.
+The final deployable from the scaled-budget search, **option1_v2 `[1024,1024]`**, and the
+hand-tuned baseline `[512,512,256,256]` (the deployed `uni_mlp_orig` design) were each
+**retrained from scratch** at the full recipe (400 ep, EMA 0.99) on **all 4 group splits** and
+evaluated on each split's **held-out test** set. Per-target R² is the 4-split mean ± std:
 
-| | HPO winner `[512,1024,512]` | hand-tuned baseline `[512,512,256,256]` |
-|---|---|---|
-| **mean test R² over 10 cells** | **0.9367** | 0.9320 |
+| Target | HPO winner `[1024,1024]` | hand-tuned baseline `[512,512,256,256]` | Δ |
+|---|---|---|---|
+| Root1 γ | 0.995 ± 0.002 | 0.993 ± 0.005 | +0.003 |
+| Root1 ω | 0.949 ± 0.017 | 0.946 ± 0.016 | +0.004 |
+| Root1 X1 | 0.986 ± 0.003 | 0.982 ± 0.004 | +0.004 |
+| Root1 Bn | 0.981 ± 0.008 | 0.975 ± 0.019 | +0.006 |
+| Root1 Bp | 0.994 ± 0.001 | 0.993 ± 0.002 | +0.001 |
+| Root2 γ | 0.913 ± 0.029 | 0.909 ± 0.027 | +0.005 |
+| Root2 ω | 0.938 ± 0.021 | 0.923 ± 0.023 | +0.016 |
+| Root2 X1 | 0.935 ± 0.009 | 0.928 ± 0.010 | +0.008 |
+| Root2 Bn | 0.779 ± 0.074 | 0.779 ± 0.070 | +0.000 |
+| Root2 Bp | 0.896 ± 0.046 | 0.895 ± 0.038 | +0.001 |
+| **mean over 10 cells** | **0.9367** | 0.9320 | **+0.0047** |
 
-The winner is ≥ baseline on **all 10 cells** (largest gains on the data-limited Root2 spatial
-fields: X1 +0.012, Bn +0.009). Full per-target table in `results/phase6_aggregate.json`.
+The winner is ≥ baseline on every cell, with the only clear win being Root2 ω (+0.016);
+everything else is within ±1σ. Full table: `results/phase6_v2_aggregate.json`.
 
-![Phase 6 winner vs baseline](plots/phase6_comparison.png)
+**Does HPO actually improve accuracy?** Modestly. The gain is **+0.005 mean R²** (0.9320 →
+0.9367) — small and mostly within split noise, but **consistent** (baseline is lowest on all
+4 splits, and all three searched winners tie ~0.936 > baseline). The reason it isn't larger:
+the hand-tuned recipe was already near the accuracy ceiling set by **data limitation on
+Root2** (Bn/Bp can't be pushed past ~0.78/0.90 no matter the config). So HPO's value here is
+to **confirm and slightly beat** the manual recipe and **automate** the architecture choice —
+not a breakthrough. The bigger HPO gains were *robustness/efficiency*: a wide `[1024,1024]`
+that ties an 8× hand-tuning effort, found automatically.
+
+![Phase 6 winner vs baseline](plots/confirmation.png)
 
 > "Hand-tuned baseline" = the **same architecture and hyperparameters as the deployed
 > `uni_mlp_orig`** ([`../MLP`](../MLP)), retrained from scratch on each split with identical
-> code so the only variable vs the winner is the searched config.
+> code so the only variable vs the winner is the searched config. The earlier 20-eval winner
+> `[512,1024,512]` also reached 0.9367; the scaled-budget search confirms ~0.937 is the
+> 4-split-test ceiling for this dataset.
 
 ---
 
