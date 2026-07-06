@@ -163,6 +163,32 @@ that ties an 8× hand-tuning effort, found automatically.
 
 ---
 
+## Fair-architecture check — per-architecture training-param search
+
+The presets/option1/option2 searches tuned architecture **and** training HPs *jointly*, so the
+three finalist architectures got **unequal** training-HP tuning (`[1024,1024]` received 73
+training-HP trials, `[128,1024,512,1024,512]` only 17). To rule out that the ranking was an
+artifact of under-tuning, each finalist architecture was given an **equal 50-eval training-HP
+search** (architecture fixed, `hpo_mlp_deephyper.py --phase fixed --fixed-hidden …`), and each
+architecture's own best config was run through the 4-split test.
+
+| architecture | joint-search test | **fixed-arch test (own optimal HP)** | Δ |
+|---|---|---|---|
+| option1 `[1024,1024]` | 0.9367 | **0.9381** | +0.0014 |
+| option2 `[128,1024,512,1024,512]` | 0.9365 | **0.9379** | +0.0014 |
+| presets `[1024,512,256,256]` | 0.9351 | 0.9353 | +0.0002 |
+| baseline `[512,512,256,256]` | 0.9320 | 0.9320 | — |
+
+Dedicated tuning **did** help the under-searched nets (option2 +0.0014), but the **ranking is
+unchanged**: `[1024,1024]` (0.9381) and the deep option2 net (0.9379) remain a statistical tie
+(Δ 0.0002), both > presets > baseline. So the conclusion holds *at each architecture's own
+optimal training parameters* — `[1024,1024]` stays the pragmatic pick. Artifacts:
+`results/fixarch/`, `results/phase6_fix/`, `results/phase6_fix_aggregate.json`.
+
+![Per-architecture HP search: joint vs fixed](plots/fixarch_vs_joint.png)
+
+---
+
 ## Running it
 
 **Regenerate the plots (self-contained — only numpy/pandas/matplotlib):**

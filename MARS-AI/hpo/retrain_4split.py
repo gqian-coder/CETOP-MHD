@@ -30,12 +30,12 @@ IN_DIM = 2 * 50 + 3 * 50 + 2 * 50 + EQ_DIM          # 353
 TARGETS = ("gamma", "omega", "X1", "Bn", "Bp")
 
 CONFIGS = {
-    "presets_v2":  dict(hidden=(1024, 512, 256, 256), lr=7.608703470538e-4, weight_decay=2.396920866e-5,
-                        dropout=0.0, batch=31, warmup=13),
-    "option1_v2":  dict(hidden=(1024, 1024), lr=8.924074802766e-4, weight_decay=1.64565274e-5,
-                        dropout=0.0, batch=32, warmup=16),
-    "option2_v2":  dict(hidden=(128, 1024, 512, 1024, 512), lr=2.334e-3, weight_decay=0.0,
-                        dropout=0.0, batch=71, warmup=40),
+    "presets_fix": dict(hidden=(1024, 512, 256, 256), lr=9.512029689475e-4, weight_decay=3.5411722444e-6,
+                        dropout=0.0, batch=72, warmup=38),
+    "option1_fix": dict(hidden=(1024, 1024), lr=3.1075755913488e-3, weight_decay=4.32050561518e-6,
+                        dropout=0.0, batch=45, warmup=13),
+    "option2_fix": dict(hidden=(128, 1024, 512, 1024, 512), lr=1.337779922714e-3, weight_decay=1.35342667e-6,
+                        dropout=0.0, batch=106, warmup=19),
     "baseline":    dict(hidden=(512, 512, 256, 256), lr=2e-3, weight_decay=1e-4,
                         dropout=0.1, batch=64, warmup=20),
 }

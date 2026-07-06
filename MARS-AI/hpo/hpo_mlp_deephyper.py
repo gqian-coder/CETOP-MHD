@@ -42,6 +42,7 @@ SPLIT_CSV = "runs/common_split_8020.csv"
 ARCHS = {"A": (256, 128), "B": (512, 256), "C": (512, 256, 128),
          "D": (512, 512, 256, 256), "E": (1024, 512, 256, 256)}   # paper Model A-D (+E)
 MAX_LAYERS = 5
+FIXED_HIDDEN = None    # set by --fixed-hidden for phase='fixed' (training-params-only search)
 
 # round-robin GPU assignment (thread/serial safe)
 _NGPU = torch.cuda.device_count()
@@ -135,7 +136,9 @@ def add_common(p):
 def build_problem(phase):
     p = HpProblem()
     add_common(p)
-    if phase == "presets":
+    if phase == "fixed":          # only the training HPs; architecture held fixed
+        pass
+    elif phase == "presets":
         p.add_hyperparameter(list(ARCHS), "arch", default_value="D")
     elif phase == "option1":
         p.add_hyperparameter((2, MAX_LAYERS), "n_layers", default_value=4)
@@ -153,6 +156,8 @@ def build_problem(phase):
 
 
 def hidden_from(phase, prm):
+    if phase == "fixed":
+        return tuple(FIXED_HIDDEN)
     if phase == "presets":
         return ARCHS[prm["arch"]]
     if phase == "option1":
@@ -261,7 +266,13 @@ def main():
     ap.add_argument("--workers", type=int, default=max(1, _NGPU))
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--fixed-hidden", default=None,
+                    help="comma-separated layer widths for --phase fixed "
+                         "(training-params-only search on this architecture)")
     args = ap.parse_args()
+
+    if args.fixed_hidden:
+        globals()["FIXED_HIDDEN"] = [int(x) for x in args.fixed_hidden.split(",")]
 
     phases = ["presets", "option1", "option2"] if args.phase == "all" \
         else args.phase.split(",")

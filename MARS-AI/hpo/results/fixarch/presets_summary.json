@@ -1,0 +1,28 @@
+{
+  "phase": "fixed",
+  "n_evals": 50,
+  "wall_time_s": 278.4,
+  "best_objective": 0.9678506181396412,
+  "best_config": {
+    "batch": "72",
+    "dropout": 0.0,
+    "lr": 0.0009512029689475,
+    "warmup_epochs": "38",
+    "weight_decay": 3.5411722444236924e-06
+  },
+  "best_metadata": {
+    "epochs_run": "150",
+    "n_params": "1370562",
+    "hidden": "[1024, 512, 256, 256]",
+    "R1_gamma": 0.9953,
+    "R1_omega": 0.9668,
+    "R1_X1": 0.9833,
+    "R1_Bn": 0.9824,
+    "R1_Bp": 0.9919,
+    "R2_gamma": 0.948,
+    "R2_omega": 0.9693,
+    "R2_X1": 0.9456,
+    "R2_Bn": 0.9334,
+    "R2_Bp": 0.9626
+  }
+}
