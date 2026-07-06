@@ -30,6 +30,7 @@ IN_DIM = 2 * 50 + 3 * 50 + 2 * 50 + EQ_DIM          # 353
 TARGETS = ("gamma", "omega", "X1", "Bn", "Bp")
 
 CONFIGS = {
+    # ── §12 fixarch winners (each architecture at its own optimal training HPs) ──
     "presets_fix": dict(hidden=(1024, 512, 256, 256), lr=9.512029689475e-4, weight_decay=3.5411722444e-6,
                         dropout=0.0, batch=72, warmup=38),
     "option1_fix": dict(hidden=(1024, 1024), lr=3.1075755913488e-3, weight_decay=4.32050561518e-6,
@@ -38,6 +39,21 @@ CONFIGS = {
                         dropout=0.0, batch=106, warmup=19),
     "baseline":    dict(hidden=(512, 512, 256, 256), lr=2e-3, weight_decay=1e-4,
                         dropout=0.1, batch=64, warmup=20),
+    # ── §13 iso-param narrowing shape scaled to 2.2M (training HPs from HP search) ──
+    "isoparam_narrowing": dict(hidden=(1408, 704, 352, 352), lr=0.0, weight_decay=0.0,
+                               dropout=0.0, batch=64, warmup=20),   # lr/wd filled after fixarch search
+    # ── §13 capacity ladder: 2-layer uniform [k,k] at ~{0.5, 1, 2.2, 3, 4}M params ──
+    # Training HPs fixed at option1_fix values (the robust reference for ~2.2M models)
+    "cap_0p5M_288":  dict(hidden=(288, 288),   lr=3.1075755913488e-3, weight_decay=4.32050561518e-6,
+                          dropout=0.0, batch=45, warmup=13),   # 488,866 params
+    "cap_1M_576":    dict(hidden=(576, 576),   lr=3.1075755913488e-3, weight_decay=4.32050561518e-6,
+                          dropout=0.0, batch=45, warmup=13),   # 1,025,410 params
+    "cap_2p2M_1024": dict(hidden=(1024, 1024), lr=3.1075755913488e-3, weight_decay=4.32050561518e-6,
+                          dropout=0.0, batch=45, warmup=13),   # 2,189,762 params (= option1_fix)
+    "cap_3M_1280":   dict(hidden=(1280, 1280), lr=3.1075755913488e-3, weight_decay=4.32050561518e-6,
+                          dropout=0.0, batch=45, warmup=13),   # 3,035,330 params
+    "cap_4M_1536":   dict(hidden=(1536, 1536), lr=3.1075755913488e-3, weight_decay=4.32050561518e-6,
+                          dropout=0.0, batch=45, warmup=13),   # 4,011,970 params
 }
 _collate = lambda items: {k: torch.stack([it[k] for it in items], 0) for k in items[0]}
 
@@ -135,9 +151,23 @@ def main():
     ap.add_argument("--epochs", type=int, default=400)
     ap.add_argument("--ema", type=float, default=0.99)
     ap.add_argument("--out", default="runs/phase6")
+    ap.add_argument("--configs", default=None,
+                    help="comma list of CONFIGS keys to run (default: all)")
+    ap.add_argument("--config-json", default=None,
+                    help="path to a JSON file with a single config "
+                         "{name, hidden, lr, weight_decay, dropout, batch, warmup} to run")
     args = ap.parse_args()
     dev = args.device if torch.cuda.is_available() else "cpu"
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
+
+    if args.config_json:
+        cj = json.load(open(args.config_json))
+        name = cj.pop("name")
+        cj["hidden"] = tuple(cj["hidden"])
+        active = {name: cj}
+    else:
+        active = {k: v for k, v in CONFIGS.items()
+                  if args.configs is None or k in args.configs.split(",")}
 
     df = io.index_dataset(["dataset/Root1", "dataset/Root2"]); df = df[df["is_valid"]]
     for split in args.splits.split(","):
@@ -147,7 +177,7 @@ def main():
         mk = lambda d: UnifiedGroupDataset(d, scalar_stats=ss, drive_stats=ds,
                                            prof_in_stats=ps, target_stats=ts)
         ds_tr, ds_va, ds_te = mk(tr), mk(va), mk(te)
-        for name, cfg in CONFIGS.items():
+        for name, cfg in active.items():
             t0 = time.time()
             metrics, bva = train_eval(cfg, ds_tr, ds_va, ds_te, ts, dev, args.epochs, args.ema)
             rec = {"split": split, "config": name, "best_val_loss": bva,

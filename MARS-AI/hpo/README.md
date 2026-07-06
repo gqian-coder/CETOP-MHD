@@ -189,6 +189,34 @@ optimal training parameters* — `[1024,1024]` stays the pragmatic pick. Artifac
 
 ---
 
+## Iso-encoder & capacity study — shape vs capacity (§13)
+
+Even at each architecture's own optimal HPs, the finalist test R² tracked **total parameter
+count** almost monotonically (2.19 M→0.9381, 1.37 M→0.9353, 0.93 M→0.9320), and comparing
+shapes at equal *total* params is biased (a small `h_last` shrinks the heads and hands the
+encoder more capacity). The clean test fixes **`h_last = 512`** (identical heads) and matches
+the **encoder weight count** (~1.75 M), then gives each shape its own HP search + 4-split test:
+
+| shape (h_last=512) | test R² (4-split) |
+|---|---|
+| 5-layer expand–contract `[128,1024,512,1024,512]` | 0.9379 ± 0.0108 |
+| 3-layer narrowing `[1344,672,512]` | 0.9364 ± 0.0103 |
+| 2-layer uniform `[2048,512]` | 0.9356 ± 0.0111 |
+
+**Spread 0.0023 ≪ per-shape std ~0.011 → a statistical tie: architecture *shape* does not
+matter at equal encoder capacity.** The **capacity curve** (2-layer `[k,k]` ladder) shows why:
+accuracy rises to ~2.2 M params then **saturates** at the ~0.938 Root2 data-limit ceiling, and
+all finalists fall on that same curve. So the option1≈option2>presets ranking was a pure
+**capacity** effect (presets sat below the knee). For this dataset the MLP is insensitive to
+depth/width distribution once total capacity reaches ~2 M params; accuracy is then capped by
+data, not architecture. Artifacts: `results/iso_encoder/`, `results/capacity/`,
+`results/iso_encoder_aggregate.json`; scripts `iso_shape_pipeline.sh`, `plot_iso.py`.
+
+![Iso-encoder 3-shape comparison](plots/iso_encoder_shapes.png)
+![Capacity curve](plots/capacity_curve.png)
+
+---
+
 ## Running it
 
 **Regenerate the plots (self-contained — only numpy/pandas/matplotlib):**
