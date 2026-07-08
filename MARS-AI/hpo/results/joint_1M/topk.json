@@ -1,0 +1,51 @@
+[
+  {
+    "hidden": [
+      480,
+      320,
+      320,
+      480
+    ],
+    "n_layers": 4,
+    "shape": "hourglass",
+    "lr": 0.0004334413338558,
+    "weight_decay": 1.3653507207067176e-07,
+    "dropout": 0.0,
+    "batch": 24,
+    "warmup_epochs": 7,
+    "val_R2": 0.9715804721575136,
+    "n_params": 1008860
+  },
+  {
+    "hidden": [
+      240,
+      400,
+      664
+    ],
+    "n_layers": 3,
+    "shape": "widening",
+    "lr": 0.0005483703374321,
+    "weight_decay": 7.353660112865878e-05,
+    "dropout": 0.0,
+    "batch": 58,
+    "warmup_epochs": 7,
+    "val_R2": 0.9675262086251702,
+    "n_params": 993012
+  },
+  {
+    "hidden": [
+      360,
+      720,
+      360
+    ],
+    "n_layers": 3,
+    "shape": "diamond",
+    "lr": 0.0015762182914794,
+    "weight_decay": 0.0001213951781986,
+    "dropout": 0.0,
+    "batch": 32,
+    "warmup_epochs": 19,
+    "val_R2": 0.9646451060586536,
+    "n_params": 998020
+  }
+]

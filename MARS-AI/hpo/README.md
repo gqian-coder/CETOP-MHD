@@ -22,7 +22,12 @@ test set (**+0.005 mean R²**).
 | [`plot_hpo_trajectory.py`](plot_hpo_trajectory.py) | **self-contained** — search-trajectory plots from `results/*.csv` |
 | [`plot_hpo_v2.py`](plot_hpo_v2.py) | **self-contained** — scaled-budget (50/150-eval) trajectory vs the 20-eval demo |
 | [`plot_phase6.py`](plot_phase6.py) | **self-contained** — winner-vs-baseline test comparison from `results/phase6_aggregate.json` |
+| [`capacity_doppler_5layer.py`](capacity_doppler_5layer.py) | **latest-recipe capacity study** (edge-Doppler + relative-γ) — uniform `[w]×4`, 0.15→4 M, 4-split |
+| [`plot_capacity_curve.py`](plot_capacity_curve.py) | **self-contained** — capacity curve from `results/capacity/aggregate.json` |
+| [`hpo_joint_1M.py`](hpo_joint_1M.py) | **joint architecture + training-HP search at a fixed ~1 M budget** (latest recipe) |
 | `results/best_config.json` | **the searched best architecture + parameters** (headline deliverable) |
+| `results/capacity/` | latest-recipe capacity sweep (per-width × per-split + `aggregate.json`) |
+| `results/joint_1M/` | 1 M joint search — `results.csv` (40 evals), `topk.json`, `confirmed.json` (4-split test) |
 | `results/{presets,option1,option2}_{summary.json,results.csv}` | per-phase best + full per-evaluation log |
 | `results/hpo_all_summary.json` | consolidated 3-phase summary |
 | `results/phase6_aggregate.json`, `results/phase6_per_split/` | Phase-6 test metrics (4-split mean±std + per-split) |
@@ -204,16 +209,66 @@ the **encoder weight count** (~1.75 M), then gives each shape its own HP search 
 | 2-layer uniform `[2048,512]` | 0.9356 ± 0.0111 |
 
 **Spread 0.0023 ≪ per-shape std ~0.011 → a statistical tie: architecture *shape* does not
-matter at equal encoder capacity.** The **capacity curve** (2-layer `[k,k]` ladder) shows why:
-accuracy rises to ~2.2 M params then **saturates** at the ~0.938 Root2 data-limit ceiling, and
-all finalists fall on that same curve. So the option1≈option2>presets ranking was a pure
-**capacity** effect (presets sat below the knee). For this dataset the MLP is insensitive to
-depth/width distribution once total capacity reaches ~2 M params; accuracy is then capped by
-data, not architecture. Artifacts: `results/iso_encoder/`, `results/capacity/`,
-`results/iso_encoder_aggregate.json`; scripts `iso_shape_pipeline.sh`, `plot_iso.py`.
+matter at equal encoder capacity.** The **capacity curve** shows why: accuracy saturates at the
+Root2 data-limit ceiling, and all finalists fall on that same curve — the option1≈option2>presets
+ranking was a pure **capacity** effect (presets sat below the knee). Artifacts:
+`results/iso_encoder/`, `results/iso_encoder_aggregate.json`; scripts `iso_shape_pipeline.sh`,
+`plot_iso.py`.
 
 ![Iso-encoder 3-shape comparison](plots/iso_encoder_shapes.png)
+
+### Capacity curve — refreshed with the latest recipe (edge-Doppler + relative-γ)
+
+The capacity study was re-run under the **current headline recipe** (ε-floored relative-γ loss
++ edge-Doppler ω, linear per-root γ, `log_X1n` removed from the head), fixed depth
+**`n_layers=4`**, **uniform width `[w]×4`** (last-layer width scales with capacity), 8 points
+0.15→4.1 M, identical HPs across widths, 4-split test. `capacity_doppler_5layer.py` →
+`results/capacity/`; plot via `plot_capacity_curve.py`.
+
+| `[w]×4` | params | **test R² (4-split, 10 cells)** |
+|---|---|---|
+| 32 | 0.15 M | 0.9208 ± 0.0088 |
+| 96 | 0.24 M | 0.9308 ± 0.0113 |
+| 224 | 0.49 M | 0.9311 ± 0.0110 |
+| **384** | **0.95 M** | **0.9386 ± 0.0119** |
+| 512 | 1.42 M | 0.9372 ± 0.0127 |
+| 640 | 1.99 M | 0.9377 ± 0.0107 |
+| 832 | 3.03 M | 0.9371 ± 0.0098 |
+| 992 | 4.07 M | 0.9376 ± 0.0098 |
+
+Accuracy rises to ~0.95 M then **plateaus flat through 4 M** (all ≥0.95 M within ±1σ); the knee
+is **≈1 M** (earlier than the original plain-MSE curve's ~2.2 M — the relative-γ + edge-Doppler
+recipe reaches the data ceiling with less capacity). Ceiling = Root2 data limit (Root2 γ ~0.92,
+X1 ~0.94 saturate at the same knee), not architecture. The σ (~0.01) exceeds the plateau's
+point-to-point spread, so the honest statement is *"saturates by ~1 M."*
+
 ![Capacity curve](plots/capacity_curve.png)
+
+---
+
+## Joint architecture + training-parameter search at a fixed ~1 M budget
+
+Since the capacity knee is ~1 M, a **joint** DeepHyper CBO search (40 evals, multi-fidelity)
+optimizes **architecture *and* training HPs together**, with every candidate **auto-scaled to
+~1 M params** (latest recipe). Search space: depth `n_layers ∈ {2..5}` × width-`shape ∈
+{uniform, narrowing, widening, diamond, hourglass}` (24 shapes/depths, all ~1 M) × `lr, weight_decay,
+dropout, batch, warmup`. Objective = mean **val** R² over the 10 cells; top-3 by val retrained at
+the full recipe (400 ep + EMA) and ranked on the untouched **test**. `hpo_joint_1M.py` →
+`results/joint_1M/`.
+
+| rank (by test) | shape | architecture | params | val R² | **4-split test R²** |
+|---|---|---|---|---|---|
+| **1** | diamond | `[360, 720, 360]` (L3) | 1.00 M | 0.9646 | **0.9385 ± 0.0097** |
+| 2 | hourglass | `[480, 320, 320, 480]` (L4) | 1.01 M | 0.9716 | 0.9384 ± 0.0118 |
+| 3 | widening | `[240, 400, 664]` (L3) | 0.99 M | 0.9675 | 0.9362 ± 0.0121 |
+
+**Winner `[360,720,360]` (diamond, L3, 1.0 M)** — `lr 1.58e-3, wd 1.21e-4, dropout 0, batch 32,
+warm-up 19`. Findings: (1) **shape is irrelevant at fixed 1 M — the top-3 tie** (spread 0.002 ≪
+±0.01 σ); (2) **top-val ≠ top-test** (hourglass won val, diamond won test → confirms the top-k →
+held-out-test rule); (3) **~1 M is enough** — this 1 M optimum (0.9385) matches the 2–4 M models
+(`[1024,1024]` 2.2 M → 0.9367; 5-layer 2.2 M → 0.9379) at ~half the size.
+
+![Joint 1M search: trajectory + top-3 tie](plots/joint_1M_search.png)
 
 ---
 
