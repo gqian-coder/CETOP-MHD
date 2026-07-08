@@ -68,7 +68,7 @@ def main():
 
     P, Y, E, YR1, ER1, YR2, ER2 = load(args.agg)
     figw, figh = [float(x) for x in args.figsize.split(",")]
-    label_fs = 14;  legend_fs = 12
+    label_fs = 16;  legend_fs = 12
 
     # ── data-driven knee: first point within KNEE_TOL of the max ────────────
     y_max = max(Y)
@@ -84,8 +84,8 @@ def main():
         ax.axvline(knee_m, color="green", ls="--", lw=1.2, alpha=0.7)
         ax.annotate(
             f"Saturation (≥{knee_m:.1f} M)",
-            xy=(knee_m, 0.906), xytext=(knee_m * 1.25, 0.906),
-            fontsize=legend_fs - 1, color="green", style="italic",
+            xy=(knee_m, 0.826), xytext=(knee_m * 1.25, 0.826),
+            fontsize=label_fs - 1, color="green", style="italic",
         )
 
     # ── capacity ladder: overall mean + per-root means ────────────────────────
@@ -97,8 +97,8 @@ def main():
                 alpha=0.85, label=r"Root2 mean $R^2$ (5 targets)")
 
     ax.set_xscale("log")
-    ax.set_xlabel("total parameters (M)", fontsize=label_fs)
-    ax.set_ylabel(r"test $R^2$ (4-split mean)", fontsize=label_fs)
+    ax.set_xlabel("Total parameters (million)", fontsize=label_fs)
+    ax.set_ylabel(r"Test $R^2$ (4-split mean)", fontsize=label_fs)
     # ax.set_title(
     #     r"Capacity curve: $n_\mathrm{layers}=4$ uniform $[w\!\times\!4]$"
     #     "\n(edge-Doppler + relative-γ loss, 4 group splits)",
