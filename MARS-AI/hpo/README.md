@@ -294,15 +294,27 @@ R1 γ/ω/X1/Bn/Bp = 0.998/0.984/0.992/0.990/0.995; R2 = 0.958/0.945/0.962/**0.79
 | diamond | 22 | 0.9566 | 0.8945 |
 | uniform | 13 | 0.9542 | 0.9116 |
 
-**Findings.** (1) On **validation** the search strongly prefers `widening` (191/301 evals, best &
-median above every shape). (2) On the untouched **test** it is a **tie**: winner 0.9518 vs the
-stratified uniform `[720,720]` baseline 0.9512 ± 0.0016 (+0.0006, within noise). The val
-preference is largely selection optimism (widening got 191 evals vs uniform's 13 → winner's-curse)
-plus a larger val→test gap for widening. **Shape-invariance still holds on held-out test at
-~1 M.** (3) Root2 Bn = 0.797 is the highest recorded but within noise of the 0.782 baseline —
-data-limited, not a fix. _Artifacts:_ `results/hpo_strat1M/{results.csv,topk.json,confirmed.json}`.
+**Best config per shape, confirmed on the 4 stratified test splits** (a fair per-shape
+comparison — each shape's best-val config retrained 400 ep + EMA;
+`results/hpo_strat1M/bestshape_confirmed.json`):
 
-![Stratified 1M search: val-by-shape + top-5 val-vs-test](plots/hpo_strat1M_search.png)
+| shape | arch | val R² | **test R²** |
+|---|---|---|---|
+| **widening** | `[144,240,400,664]` (L4) | 0.9748 | **0.9518 ± 0.0025** |
+| narrowing | `[736,440]` (L2) | 0.9715 | 0.9511 ± 0.0021 |
+| hourglass | `[560,280,560]` (L3) | 0.9729 | 0.9510 ± 0.0024 |
+| uniform | `[368]×5` | 0.9542 | 0.9501 ± 0.0036 |
+
+**Findings.** (1) On **validation** the search strongly prefers `widening` (191/301 evals; its
+best val 0.975 is highest). (2) But on the untouched **test the four shapes are a statistical
+tie** — spread 0.9501→0.9518 (0.0017) with ±0.002–0.004 error bars that overlap. The validation
+preference is largely selection optimism (widening received 191 evals vs uniform's 13 →
+winner's-curse over more draws) plus a larger val→test gap for widening. **Shape-invariance
+still holds on held-out test at ~1 M.** (3) Root2 Bn = 0.797 (widening) is the highest recorded
+but within noise of the 0.782 baseline — data-limited, not a fix. _Artifacts:_
+`results/hpo_strat1M/{results.csv, topk.json, confirmed.json, bestshape_confirmed.json}`.
+
+![Stratified 1M search: (a) val vs eval by shape, (b) best-per-shape test tie](plots/hpo_strat1M_search.png)
 
 ---
 
