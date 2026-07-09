@@ -272,6 +272,40 @@ held-out-test rule); (3) **~1 M is enough** — this 1 M optimum (0.9385) matche
 
 ---
 
+## Stratified 1 M search — converged model, 300 evals, shape + depth + HPs
+
+Re-ran the joint search on the **converged model** and the **Root2-stratified splits** at a fixed
+~1 M budget, over the full shape space and 300 evals (`hpo_stratified_1M.py`). Search:
+`n_layers ∈ {2..5}` × `shape ∈ {uniform, narrowing, widening, diamond, hourglass}` (width
+auto-scaled to ~1 M) × training HPs × physics-loss weights (γ-rel w, ε). Objective = mean **val**
+R² over the **4 Root2-stratified splits** (4 models/candidate in lockstep so Successive-Halving
+prunes on the 4-fold mean); multi-fidelity, both GPUs (thread evaluator). Top-5 retrained
+400 ep + EMA and ranked on the 4 stratified **test** sets.
+
+**Winner — widening `[144,240,400,664]` (L4, 0.99 M): test R² 0.9518 ± 0.0025** (val 0.9748);
+lr 3.7e-4, wd 1.9e-5, dropout 0, batch 45, warmup 0, γ-rel w 3.26 / ε 0.029. Per-cell test:
+R1 γ/ω/X1/Bn/Bp = 0.998/0.984/0.992/0.990/0.995; R2 = 0.958/0.945/0.962/**0.797**/0.897.
+
+| shape | evals | best val | median val |
+|---|---|---|---|
+| **widening** | 191 | **0.9748** | 0.9567 |
+| hourglass | 46 | 0.9729 | 0.9146 |
+| narrowing | 29 | 0.9715 | 0.9087 |
+| diamond | 22 | 0.9566 | 0.8945 |
+| uniform | 13 | 0.9542 | 0.9116 |
+
+**Findings.** (1) On **validation** the search strongly prefers `widening` (191/301 evals, best &
+median above every shape). (2) On the untouched **test** it is a **tie**: winner 0.9518 vs the
+stratified uniform `[720,720]` baseline 0.9512 ± 0.0016 (+0.0006, within noise). The val
+preference is largely selection optimism (widening got 191 evals vs uniform's 13 → winner's-curse)
+plus a larger val→test gap for widening. **Shape-invariance still holds on held-out test at
+~1 M.** (3) Root2 Bn = 0.797 is the highest recorded but within noise of the 0.782 baseline —
+data-limited, not a fix. _Artifacts:_ `results/hpo_strat1M/{results.csv,topk.json,confirmed.json}`.
+
+![Stratified 1M search: val-by-shape + top-5 val-vs-test](plots/hpo_strat1M_search.png)
+
+---
+
 ## Running it
 
 **Regenerate the plots (self-contained — only numpy/pandas/matplotlib):**
