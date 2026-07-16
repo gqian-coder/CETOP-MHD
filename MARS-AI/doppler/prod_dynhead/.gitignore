@@ -1,0 +1,2 @@
+# Trained ensemble checkpoints are distributed separately (too large for git).
+*.pt

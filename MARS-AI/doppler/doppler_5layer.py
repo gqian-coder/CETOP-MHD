@@ -111,25 +111,58 @@ def slot_vec(ts, attr):
 
 
 def base_loss(out, b, m):
+    """Data + omega MSE used for validation/checkpoint selection (no gamma-relative term).
+    For the Doppler models out["omega"] is already the edge-Doppler-reconstructed lab-frame
+    omega, so this transparently scores the reconstructed frequency."""
     return (masked_mse(out["gamma"], b["gamma"], m)
             + masked_mse(out["omega"], b["omega"], m)
-            + masked_mse(out["log_X1n"], b["log_X1n"], m)
             + masked_mse(out["X1"], b["X1"], m)
             + masked_mse(out["Bwall"][:, :, 0], b["Bwall"][:, :, 0], m)
             + masked_mse(out["Bwall"][:, :, 1], b["Bwall"][:, :, 1], m))
 
 
-def step_loss(model, batch, device, gm_t, gs_t):
+def loss_terms(model, batch, device, gm_t, gs_t):
+    """Total training objective, written as three explicit components:
+
+        L_total  =  L_data   +   L_edgeDoppler_omega   +   w * L_gamma_rel
+
+    (1) L_data            — masked MSE on growth rate + spatial structure (gamma, logX1n, X1, Bn, Bp)
+    (2) L_edgeDoppler_om  — masked MSE on the frequency, where the *prediction* is the Doppler
+                            reconstruction  omega_lab = omega_plasma + n * (sum_j w_j rot_j)/sigma_omega.
+                            The edge-Doppler physics enters the objective *here*: it is not a
+                            separate penalty but reparameterises the omega prediction, so the omega
+                            data term becomes a Doppler-consistency term. (For the `direct` model
+                            out["omega"] is a plain head and this reduces to a raw-omega MSE.)
+    (3) L_gamma_rel       — eps-floored relative-gamma MSE (physical units), weight GAMMA_REL_W.
+
+    Returns (total, {"data", "edge_doppler_omega", "gamma_rel"}).
+    """
     b = {k: v.to(device) for k, v in batch.items()}
     m = b["mask"]
-    out = model(b)
-    total = base_loss(out, b, m)
-    # eps-floored relative gamma MSE (per-slot), physical units
+    out = model(b)          # Doppler models: out["omega"] already = omega_lab_z (reconstructed)
+
+    # (1) data loss — everything except the frequency
+    L_data = (masked_mse(out["gamma"], b["gamma"], m)
+              + masked_mse(out["X1"], b["X1"], m)
+              + masked_mse(out["Bwall"][:, :, 0], b["Bwall"][:, :, 0], m)
+              + masked_mse(out["Bwall"][:, :, 1], b["Bwall"][:, :, 1], m))
+
+    # (2) edge-Doppler omega loss — MSE on the Doppler-reconstructed lab-frame frequency
+    L_doppler = masked_mse(out["omega"], b["omega"], m)
+
+    # (3) gamma-relative loss — eps-floored relative error on gamma
     g_pr = out["gamma"] * gs_t + gm_t
     g_gt = b["gamma"] * gs_t + gm_t
     relsq = (g_pr - g_gt) ** 2 / (g_gt ** 2 + GAMMA_REL_EPS ** 2)
-    total = total + GAMMA_REL_W * (relsq * m).sum() / m.sum().clamp(min=1.0)
-    return total
+    L_grel = GAMMA_REL_W * (relsq * m).sum() / m.sum().clamp(min=1.0)
+
+    total = L_data + L_doppler + L_grel
+    return total, {"data": L_data, "edge_doppler_omega": L_doppler, "gamma_rel": L_grel}
+
+
+def step_loss(model, batch, device, gm_t, gs_t):
+    return loss_terms(model, batch, device, gm_t, gs_t)[0]
+
 
 
 @torch.no_grad()

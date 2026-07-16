@@ -48,11 +48,39 @@ refinement — a modest ω gain plus an interpretable, edge-peaked rotation weig
 The fixed-edge ablation shows why the weighting should be *learned* rather than
 imposed: the right reference differs between the two eigenvalue branches.
 
+## Production model — dynamic Doppler head
+
+The deployed surrogate extends the learnable-Doppler idea to a **per-sample** rotation
+weighting: instead of one global `w`, a small head predicts `w^(b) = softmax(head(z^(b)))`
+from the shared-encoder features, so the Doppler reference `D^(b) = Σ_j w_j^(b) Ω_j^(b)`
+is input-conditioned. This is `DynamicDopplerUnifiedMLP`
+([`doppler_dynamic_ab.py`](doppler_dynamic_ab.py)), trained on the widening
+`[144,240,400,664]` encoder with the winner HPs and the relative-γ + Doppler-ω objective,
+as a **4-fold Root2-stratified, 5-seed ensemble** ([`production_dynhead_ab.py`](production_dynhead_ab.py)).
+
+Per-fold scorecards + split CSVs live in [`prod_dynhead/`](prod_dynhead/); 4-fold-mean
+test R² ≈ **0.96** (mean10). The trained ensemble weights
+(`production-dynHead_root2_strat_s{0-3}.pt`, ~20 MB each) are **distributed separately**
+(too large for git) — place them in `prod_dynhead/` to run inference. See
+**[`LOAD_AND_PREDICT_dynHead.md`](LOAD_AND_PREDICT_dynHead.md)** for the full
+load-and-predict guide.
+
+```bash
+# reproduce a fold's test scorecard from the saved ensemble (matches prod_dynhead/root2_strat_s0.json)
+PYTHONPATH=. python scripts/predict_dynhead.py --fold root2_strat_s0 --device cpu
+```
+
 ## Contents
 
 | path | what |
 |---|---|
 | [`doppler_5layer.py`](doppler_5layer.py) | `DopplerUnifiedMLP` + trainer; `--variants direct,doppler,doppler_edge`. Imports `marsai` (run from project root, `PYTHONPATH=.`). |
+| [`doppler_dynamic_ab.py`](doppler_dynamic_ab.py) | `DynamicDopplerUnifiedMLP` — per-sample softmax Doppler head (production model) |
+| [`production_dynhead_ab.py`](production_dynhead_ab.py) | trains/evaluates the 4-fold, 5-seed production ensemble → `prod_dynhead/` |
+| [`predict_dynhead.py`](predict_dynhead.py) | minimal load-and-predict helper for the saved checkpoints |
+| [`LOAD_AND_PREDICT_dynHead.md`](LOAD_AND_PREDICT_dynHead.md) | guide: checkpoint structure, loading, and prediction |
+| `prod_dynhead/production-dynHead_root2_strat_s{0-3}.pt` | 5-seed production ensembles (one per fold) |
+| `prod_dynhead/root2_strat_s{0-3}.{json,csv}` | per-fold test scorecards + group-split assignments |
 | [`plot_doppler.py`](plot_doppler.py) | **self-contained** — regenerates both figures from `results/*.json` |
 | `results/{split}__{variant}.json` | per-run test metrics (+ the learned/fixed `doppler_w`) |
 | `results/summary.json` | 4-split mean ± std per variant/root/target |
