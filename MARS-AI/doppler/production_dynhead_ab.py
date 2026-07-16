@@ -32,13 +32,41 @@ N_SEEDS = 5
 OUT = Path("runs/prod_dynhead"); OUT.mkdir(parents=True, exist_ok=True)
 _collate = lambda items: {k: torch.stack([it[k] for it in items], 0) for k in items[0]}
 
+# ── path resolution ─────────────────────────────────────────────────────────
+# Checkpoints and fold split CSVs are found relative to THIS file first (the
+# co-located `prod_dynhead/` archive — e.g. doppler/prod_dynhead/ in the CETOP-MHD
+# repo), falling back to the MARS-AI project-tree locations. This lets the same code
+# load weights whether it sits next to its `prod_dynhead/` folder or is run from the
+# project root. An explicit `override` (CLI flag) always wins.
+HERE = Path(__file__).resolve().parent
+
+
+def _resolve_dir(fname, candidates):
+    """First candidate dir that actually contains `fname`; else the last (canonical)."""
+    for d in candidates:
+        if d is not None and (Path(d) / fname).exists():
+            return Path(d)
+    return Path(candidates[-1])
+
+
+def ckpt_dir(fold, prefix="production-dynHead", override=None):
+    """Locate the checkpoint dir for `fold`: override → <here>/prod_dynhead → runs/prod_dynhead."""
+    return _resolve_dir(f"{prefix}_{fold}.pt",
+                        [override, HERE / "prod_dynhead", Path("runs/prod_dynhead")])
+
+
+def splits_dir(fold, override=None):
+    """Locate the split-CSV dir for `fold`: override → <here>/prod_dynhead → runs/root2_stratified_splits."""
+    return _resolve_dir(f"{fold}.csv",
+                        [override, HERE / "prod_dynhead", Path("runs/root2_stratified_splits")])
+
 
 def slot_vec(ts, attr):
     return np.array([getattr(ts[1 if s < 3 else 2], attr) for s in range(N_SLOTS)], np.float32)
 
 
-def prepare_fold(s, df):
-    tr, va, te = split_by_csv(df, f"runs/root2_stratified_splits/{s}.csv")
+def prepare_fold(s, df, *, splits=None):
+    tr, va, te = split_by_csv(df, str(splits_dir(s, splits) / f"{s}.csv"))
     tr80 = pd.concat([tr, va])
     ss, ds_, ps = fit_eq_scalar_stats(tr80), fit_drive_stats(tr80), fit_profile_stats(tr80)
     ts = {1: fit_target_stats(tr80[tr80.root == "Root1"]), 2: fit_target_stats(tr80[tr80.root == "Root2"])}

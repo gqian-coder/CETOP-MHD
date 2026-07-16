@@ -24,15 +24,13 @@ directly:
 | Load-and-predict helper | [`predict_dynhead.py`](predict_dynhead.py) |
 | `marsai` package + `dataset/` | **not vendored** — from the MARS-AI project (needed to run) |
 
-> **Runtime note.** The scripts here preserve their original imports (`from marsai
-> import ...`, `from scripts.doppler_5layer import ...`) and, as written, resolve
-> `runs/prod_dynhead/…`, `runs/root2_stratified_splits/…`, and `dataset/…` from the
-> **MARS-AI project root**. The checkpoints/scorecards/splits archived here under
-> `prod_dynhead/` are byte-identical copies. So: to *run* inference, use the MARS-AI
-> project tree (which has `marsai/`, `dataset/`, and these files under `runs/…`); to
-> *locate/download* the model + weights, use the `prod_dynhead/` paths in this repo.
-> Each code example marks the checkpoint/split path with its project-tree equivalent
-> in a comment.
+> **Runtime note.** [`predict_dynhead.py`](predict_dynhead.py) and `prepare_fold`
+> **auto-locate** the checkpoints and split CSVs: relative to the script first (the
+> co-located `prod_dynhead/` here), then the MARS-AI project-tree defaults — so the
+> `prod_dynhead/` paths below work as-is. Override with `--ckpt-dir` / `--splits-dir`
+> (CLI) or the `ckpt=` / `splits=` args. Inference still needs the `marsai` package
+> and the `dataset/Root1`, `dataset/Root2` `.mat` cases from the MARS-AI project
+> (**not vendored here**) to refit the per-fold stats.
 
 ---
 
@@ -82,9 +80,8 @@ units — both use per-fold z-score stats that are refit from the fold's 80% tra
 * The `marsai` package (external) and this folder's scripts on `PYTHONPATH` — run from
   the MARS-AI working tree root with `PYTHONPATH=.`.
 * The dataset (`dataset/Root1`, `dataset/Root2`) and the fold split CSVs
-  ([`prod_dynhead/root2_strat_s{0-3}.csv`](prod_dynhead/); the scripts read them from
-  `runs/root2_stratified_splits/` in the project tree) — needed to refit the
-  normalization/denormalization statistics for a fold.
+  ([`prod_dynhead/root2_strat_s{0-3}.csv`](prod_dynhead/), auto-located next to the
+  script) — needed to refit the normalization/denormalization statistics for a fold.
 
 > **PyTorch ≥ 2.6:** `torch.load` defaults to `weights_only=True`. These checkpoints
 > contain only tensors/strings, but pass `weights_only=False` (as the helpers do) to be safe.
@@ -97,11 +94,12 @@ The simplest path is [`predict_dynhead.py`](predict_dynhead.py), which rebuilds 
 model, restores the weights, refits the fold stats, and returns physical-unit predictions.
 
 ```bash
-# Run from the MARS-AI project root. Reproduces prod_dynhead/root2_strat_s0.json.
-# The helper ([predict_dynhead.py](predict_dynhead.py)) loads the ensemble from
-# runs/prod_dynhead/production-dynHead_<fold>.pt — the same weights archived here at
-# prod_dynhead/production-dynHead_<fold>.pt (copy them there, or run from the project tree).
+# Reproduces prod_dynhead/root2_strat_s0.json. The helper auto-locates the ensemble at
+# prod_dynhead/production-dynHead_<fold>.pt (next to the script) and the fold split CSV.
+# Needs marsai + dataset/ on hand; run with the project root on PYTHONPATH.
 PYTHONPATH=. python scripts/predict_dynhead.py --fold root2_strat_s0 --device cpu
+# point at an explicit archive if needed:
+#   ... --ckpt-dir path/to/prod_dynhead --splits-dir path/to/prod_dynhead
 ```
 
 Programmatic use:
@@ -131,7 +129,7 @@ import numpy as np, torch
 from marsai import io
 from scripts.doppler_5layer import N_OF_SLOT, IN_DIM
 from scripts.doppler_dynamic_ab import DynamicDopplerUnifiedMLP
-from scripts.production_dynhead_ab import prepare_fold, build, collect, metrics, HIDDEN
+from scripts.production_dynhead_ab import prepare_fold, build, collect, metrics, ckpt_dir, HIDDEN
 
 fold, device = "root2_strat_s0", "cpu"
 
@@ -143,9 +141,8 @@ D = prepare_fold(fold, df)          # builds D["tr"], D["te"], per-target stats,
 #    DynamicDopplerUnifiedMLP(IN_DIM, rot_mean=..., rot_std=..., omega_std_slots=...,
 #    n_slots=N_OF_SLOT, hidden=HIDDEN, dropout=0.0). The saved buffers overwrite the
 #    placeholder Doppler stats on load_state_dict, so weights are self-consistent.
-# checkpoint path — this repo: doppler/prod_dynhead/ ; MARS-AI project tree: runs/prod_dynhead/
-CKPT_DIR = "prod_dynhead"          # set to "runs/prod_dynhead" when running from the project root
-ck = torch.load(f"{CKPT_DIR}/production-dynHead_{fold}.pt",
+# ckpt_dir(fold) auto-locates prod_dynhead/ next to the script (or pass override=...)
+ck = torch.load(ckpt_dir(fold) / f"production-dynHead_{fold}.pt",
                 map_location=device, weights_only=False)
 assert tuple(ck["hidden"]) == tuple(HIDDEN)
 models = []
@@ -188,8 +185,9 @@ from marsai.dataset import fit_drive_stats, fit_profile_stats, fit_target_stats
 import pandas as pd
 
 # reuse the exact fold-train stats (this is what prepare_fold does internally).
-# split CSV — this repo: doppler/prod_dynhead/ ; MARS-AI project tree: runs/root2_stratified_splits/
-tr, va, te = split_by_csv(df, f"prod_dynhead/{fold}.csv")
+# splits_dir(fold) auto-locates prod_dynhead/ next to the script (or pass override=...)
+from scripts.production_dynhead_ab import splits_dir
+tr, va, te = split_by_csv(df, str(splits_dir(fold) / f"{fold}.csv"))
 tr80 = pd.concat([tr, va])
 ss  = fit_eq_scalar_stats(tr80); ds_ = fit_drive_stats(tr80); ps = fit_profile_stats(tr80)
 ts  = {1: fit_target_stats(tr80[tr80.root == "Root1"]),
