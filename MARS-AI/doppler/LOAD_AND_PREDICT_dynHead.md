@@ -8,12 +8,31 @@ prod_dynhead/production-dynHead_root2_strat_s{0,1,2,3}.pt   # 5-seed ensemble / 
 
 and use them to predict the ten MARS‑F eigenmode outputs from a plasma case.
 
-> **Layout note.** This folder is a curated archive. The code files here preserve
-> their original import paths (`from marsai import ...`, `from scripts.doppler_5layer
-> import ...`), so they run from the **MARS-AI working tree** with the `marsai/`
-> package and a `scripts/` directory (the copies of `doppler_5layer.py`,
-> `doppler_dynamic_ab.py`, `production_dynhead_ab.py`, `predict_dynhead.py` in this
-> folder) on `PYTHONPATH`. The `marsai/` package is **not** vendored in this repo.
+## Where the files are (this repo)
+
+Everything referenced below lives in **this `doppler/` folder**. Paths in the code
+examples are written relative to it, so you can source the checkpoints and scripts
+directly:
+
+| Artifact | Location in this repo (relative to `doppler/`) |
+|----------|------------------------------------------------|
+| Ensemble checkpoints | [`prod_dynhead/production-dynHead_root2_strat_s{0-3}.pt`](prod_dynhead/) |
+| Per-fold scorecards | [`prod_dynhead/root2_strat_s{0-3}.json`](prod_dynhead/) |
+| Fold split CSVs | [`prod_dynhead/root2_strat_s{0-3}.csv`](prod_dynhead/) |
+| Generating script | [`production_dynhead_ab.py`](production_dynhead_ab.py) |
+| Model class | [`doppler_dynamic_ab.py`](doppler_dynamic_ab.py), [`doppler_5layer.py`](doppler_5layer.py) |
+| Load-and-predict helper | [`predict_dynhead.py`](predict_dynhead.py) |
+| `marsai` package + `dataset/` | **not vendored** — from the MARS-AI project (needed to run) |
+
+> **Runtime note.** The scripts here preserve their original imports (`from marsai
+> import ...`, `from scripts.doppler_5layer import ...`) and, as written, resolve
+> `runs/prod_dynhead/…`, `runs/root2_stratified_splits/…`, and `dataset/…` from the
+> **MARS-AI project root**. The checkpoints/scorecards/splits archived here under
+> `prod_dynhead/` are byte-identical copies. So: to *run* inference, use the MARS-AI
+> project tree (which has `marsai/`, `dataset/`, and these files under `runs/…`); to
+> *locate/download* the model + weights, use the `prod_dynhead/` paths in this repo.
+> Each code example marks the checkpoint/split path with its project-tree equivalent
+> in a comment.
 
 ---
 
@@ -63,8 +82,9 @@ units — both use per-fold z-score stats that are refit from the fold's 80% tra
 * The `marsai` package (external) and this folder's scripts on `PYTHONPATH` — run from
   the MARS-AI working tree root with `PYTHONPATH=.`.
 * The dataset (`dataset/Root1`, `dataset/Root2`) and the fold split CSVs
-  (`prod_dynhead/root2_strat_s{0-3}.csv`, originally `runs/root2_stratified_splits/`) —
-  needed to refit the normalization/denormalization statistics for a fold.
+  ([`prod_dynhead/root2_strat_s{0-3}.csv`](prod_dynhead/); the scripts read them from
+  `runs/root2_stratified_splits/` in the project tree) — needed to refit the
+  normalization/denormalization statistics for a fold.
 
 > **PyTorch ≥ 2.6:** `torch.load` defaults to `weights_only=True`. These checkpoints
 > contain only tensors/strings, but pass `weights_only=False` (as the helpers do) to be safe.
@@ -77,7 +97,10 @@ The simplest path is [`predict_dynhead.py`](predict_dynhead.py), which rebuilds 
 model, restores the weights, refits the fold stats, and returns physical-unit predictions.
 
 ```bash
-# Reproduce the saved TEST-partition scorecard for a fold (matches prod_dynhead/root2_strat_s0.json)
+# Run from the MARS-AI project root. Reproduces prod_dynhead/root2_strat_s0.json.
+# The helper ([predict_dynhead.py](predict_dynhead.py)) loads the ensemble from
+# runs/prod_dynhead/production-dynHead_<fold>.pt — the same weights archived here at
+# prod_dynhead/production-dynHead_<fold>.pt (copy them there, or run from the project tree).
 PYTHONPATH=. python scripts/predict_dynhead.py --fold root2_strat_s0 --device cpu
 ```
 
@@ -120,7 +143,9 @@ D = prepare_fold(fold, df)          # builds D["tr"], D["te"], per-target stats,
 #    DynamicDopplerUnifiedMLP(IN_DIM, rot_mean=..., rot_std=..., omega_std_slots=...,
 #    n_slots=N_OF_SLOT, hidden=HIDDEN, dropout=0.0). The saved buffers overwrite the
 #    placeholder Doppler stats on load_state_dict, so weights are self-consistent.
-ck = torch.load(f"runs/prod_dynhead/production-dynHead_{fold}.pt",
+# checkpoint path — this repo: doppler/prod_dynhead/ ; MARS-AI project tree: runs/prod_dynhead/
+CKPT_DIR = "prod_dynhead"          # set to "runs/prod_dynhead" when running from the project root
+ck = torch.load(f"{CKPT_DIR}/production-dynHead_{fold}.pt",
                 map_location=device, weights_only=False)
 assert tuple(ck["hidden"]) == tuple(HIDDEN)
 models = []
@@ -162,8 +187,9 @@ from marsai.multimode import UnifiedGroupDataset, split_by_csv, fit_eq_scalar_st
 from marsai.dataset import fit_drive_stats, fit_profile_stats, fit_target_stats
 import pandas as pd
 
-# reuse the exact fold-train stats (this is what prepare_fold does internally)
-tr, va, te = split_by_csv(df, f"runs/root2_stratified_splits/{fold}.csv")
+# reuse the exact fold-train stats (this is what prepare_fold does internally).
+# split CSV — this repo: doppler/prod_dynhead/ ; MARS-AI project tree: runs/root2_stratified_splits/
+tr, va, te = split_by_csv(df, f"prod_dynhead/{fold}.csv")
 tr80 = pd.concat([tr, va])
 ss  = fit_eq_scalar_stats(tr80); ds_ = fit_drive_stats(tr80); ps = fit_profile_stats(tr80)
 ts  = {1: fit_target_stats(tr80[tr80.root == "Root1"]),
