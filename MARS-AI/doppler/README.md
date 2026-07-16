@@ -58,10 +58,8 @@ is input-conditioned. This is `DynamicDopplerUnifiedMLP`
 `[144,240,400,664]` encoder with the winner HPs and the relative-γ + Doppler-ω objective,
 as a **4-fold Root2-stratified, 5-seed ensemble** ([`production_dynhead_ab.py`](production_dynhead_ab.py)).
 
-Per-fold scorecards + split CSVs live in [`prod_dynhead/`](prod_dynhead/); 4-fold-mean
-test R² ≈ **0.96** (mean10). The trained ensemble weights
-(`production-dynHead_root2_strat_s{0-3}.pt`, ~20 MB each) are **distributed separately**
-(too large for git) — place them in `prod_dynhead/` to run inference. See
+Trained checkpoints + per-fold scorecards + split CSVs live in
+[`prod_dynhead/`](prod_dynhead/); 4-fold-mean test R² ≈ **0.96** (mean10). See
 **[`LOAD_AND_PREDICT_dynHead.md`](LOAD_AND_PREDICT_dynHead.md)** for the full
 load-and-predict guide.
 
