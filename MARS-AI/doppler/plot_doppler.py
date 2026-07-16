@@ -1,8 +1,11 @@
 """Self-contained plots for the differentiable-Doppler-layer study, reading the
 per-run metrics under results/.
 
-  (1) omega test R2 per variant (direct / learnable-Doppler / fixed-edge-Doppler),
-      per root, 4-split mean +/- std.
+  (1) omega test R2 per variant (direct / learnable-Doppler / fixed-edge-Doppler /
+      dynamic-head-Doppler), per root, 4-split mean +/- std. The `dynamic` variant is
+      the production per-sample softmax head; its metrics are read from the
+      dop_dynamic_ab run (results/{split}__dynamic.json), the other three from the
+      doppler5 A/B — all on the same 5-layer arch, recipe, and 4 group splits.
   (2) the learned vs fixed rotation-profile weighting w_j.
 
     python plot_doppler.py            # -> plots/doppler_omega.png, plots/doppler_weights.png
@@ -21,7 +24,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SPLITS = ["common_split_8020", "split_v1", "split_v2", "split_v3"]
 VARIANTS = [("direct", "direct-\u03c9", "#1f77b4"),
             ("doppler", "Doppler (learnable w)", "#d62728"),
-            ("doppler_edge", "Doppler (fixed edge w)", "#2ca02c")]
+            ("doppler_edge", "Doppler (fixed edge w)", "#2ca02c"),
+            ("dynamic", "Doppler (dynamic head w)", "#ff7f0e")]
 TARGETS = ("gamma", "omega", "X1", "Bn", "Bp")
 
 
@@ -48,12 +52,13 @@ def main():
     fig, ax = plt.subplots(figsize=(7.2, 4.4))
     roots = ("Root1", "Root2")
     x = np.arange(len(roots))
-    w = 0.26
+    n = len(VARIANTS)
+    w = 0.8 / n                       # grouped-bar width, scales with #variants
     for j, (v, label, c) in enumerate(VARIANTS):
         st = omega_stats(args.results, v)
         means = [st[r][0] for r in roots]
         errs = [st[r][1] for r in roots]
-        ax.bar(x + (j - 1) * w, means, w, yerr=errs, capsize=3, label=label,
+        ax.bar(x + (j - (n - 1) / 2) * w, means, w, yerr=errs, capsize=3, label=label,
                color=c, alpha=0.87, edgecolor="black", linewidth=0.4)
     ax.set_xticks(x); ax.set_xticklabels(roots)
     ax.set_ylabel(r"$\omega$ test $R^2$  (mean $\pm$ std, 4 splits)")

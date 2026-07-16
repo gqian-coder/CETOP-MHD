@@ -38,9 +38,11 @@ exactly, so the layer is a strict, physically-grounded generalisation.
 | direct-ω | 0.950 ± 0.015 | **0.931 ± 0.024** |
 | Doppler (learnable) | 0.958 ± 0.019 | 0.932 ± 0.034 |
 | Doppler (fixed edge) | **0.964 ± 0.020** | 0.894 ± 0.061 |
+| Doppler (dynamic head) | 0.953 ± 0.023 | 0.929 ± 0.040 |
 
 - **The learnable Doppler layer improves Root1 ω (+0.008) and is neutral on Root2** — no target regresses; Root2 γ even nudges up (0.914 → 0.922).
 - **Ablation — the fixed edge prior is strongest on Root1 (+0.014) but hurts Root2 (−0.037, high variance).** Root1's EHO is edge-localized, so an edge-rotation Doppler reference is exactly right; Root2's modes depend on rotation differently, so the rigid edge prior misfires. The **learnable** weighting is the robust choice across both roots.
+- **The dynamic per-sample head (production model) is the robust choice across both roots** — it matches the learnable global weighting on Root1 (0.953) while recovering Root2 (0.929) where the rigid fixed-edge prior collapses (0.894). Predicting `w` per case lets it apply an edge-peaked reference where that fits (Root1) and a different one where it doesn't (Root2). `dynamic` numbers are from the `dop_dynamic_ab` run (same 5-layer arch, recipe, and splits); the other three from the `doppler5` A/B.
 - **The learned $w_j$ independently discovers edge dominance** (see `plots/doppler_weights.png`): starting from uniform, it rises sharply for $\psi \gtrsim 0.85$ and peaks near $\psi \approx 0.98$ (edge/core weight ratio $\approx 7\times$) — recovering the edge-Doppler physics from data without being told.
 
 **Takeaway:** embedding the Doppler relation is a physically-motivated, no-downside
